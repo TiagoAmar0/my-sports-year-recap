@@ -1,10 +1,13 @@
 'use client'
 
 import { useMemo, useState, type ReactNode } from 'react'
-import { ExportPanel, button } from '@/components/ExportPanel'
+import { button } from '@/components/button'
+import { ExportPanel } from '@/components/ExportPanel'
+import { Credits } from '@/components/Credits'
 import { useLang, useMessages } from '@/components/Lang'
 import { RecapPlayer } from '@/components/RecapPlayer'
-import type { Units } from '@/lib/i18n'
+import { garminCredit, type Units } from '@/lib/i18n'
+import { withCredits, type Slide } from '@/lib/recap/canvas'
 import { individualSlides } from '@/lib/recap/individual'
 import { partySlides } from '@/lib/recap/party'
 import type { Recap } from '@/lib/stats/individual'
@@ -18,8 +21,12 @@ export function RecapView({ recap, party, children }: Props) {
   const lang = useLang()
   const [units, setUnits] = useState<Units>('km')
   const [ended, setEnded] = useState(false)
-  const slides = useMemo(() => (party ? partySlides(party, lang, units) : individualSlides(recap, lang, units)), [recap, party, lang, units])
-  const shareable = useMemo(() => (party ? partySlides(forSharing(party), lang, units) : slides), [party, slides, lang, units])
+  const [slides, shareable] = useMemo(() => {
+    const credit = garminCredit((party ?? recap).garmin, lang)
+    const credited = (list: Slide[]) => list.map((s) => withCredits(s, credit))
+    if (!party) return Array<Slide[]>(2).fill(credited(individualSlides(recap, lang, units)))
+    return [credited(partySlides(party, lang, units)), credited(partySlides(forSharing(party), lang, units))]
+  }, [recap, party, lang, units])
 
   if (!ended) return <RecapPlayer slides={slides} units={units} onUnits={setUnits} onEnd={() => setEnded(true)} />
   return (
@@ -28,6 +35,7 @@ export function RecapView({ recap, party, children }: Props) {
       <ExportPanel slides={shareable} />
       <button className={`${button} underline`} onClick={() => setEnded(false)}>{m.replay}</button>
       {children}
+      <Credits />
     </main>
   )
 }

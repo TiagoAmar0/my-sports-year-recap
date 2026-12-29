@@ -15,10 +15,12 @@ It is for a group of friends (10 people at most), not a public launch. The proje
 |---|---|
 | 10 connected athletes without a review | Party maximum is 10, including you. Login needs an invite or party link, so strangers can't use up slots |
 | Unclear whether one user's data can be shown to others (Policy 2.3 against 6.1 and 5.13) | Explicit consent before joining a party, and leaving removes your data. **Some risk remains: Strava could object and revoke access** |
-| Data cached for 7 days at most | Imports and recap data are deleted after 6 days. The party, members and consent stay, and the recap is rebuilt from Strava when a member next opens it |
+| Data cached for 7 days at most | Imported activities are deleted within 2 days and fetched again when the recap is opened. Party recaps are deleted after 6 days. The party, members and consent stay, and the recap is rebuilt from Strava when a member next opens it |
 | Deletions reflected within 48 hours | Strava webhook triggers a re-import or deletion |
 | No use of Strava data with AI | Recap text comes from templates. Development uses made-up data, never real Strava responses |
-| Branding | "Connect with Strava" button, "Powered by Strava" on recaps and videos, no "Strava" in the app name, no imitation of its look |
+| Branding | Strava's own "Connect with Strava" button and "Powered by Strava" logo files, unchanged and never animated, less prominent than the app name. On every slide, so also in every video. No "Strava" in the app name, no imitation of its look |
+| Garmin credit (Policy 4.4) | When a Garmin device recorded any activity, every slide says "Garmin [model]", or "Includes data from…" when it is one of several sources |
+| Consent and contact (Policy 2.1, 2.4, 7.3) | The landing page lists what is read, how long it is kept and how to delete it before connecting. There is a privacy page with a contact, a "View on Strava" link, and a written confirmation after deletion |
 
 ### What you need to do
 
@@ -102,7 +104,7 @@ Race poster: huge condensed numbers, a flat bold colour per slide, race-bib and 
 **Key decision: one renderer.** Each slide is a pure function, `draw(ctx, data, t)`, on a canvas. The on-screen player and the video exporter use the same function, so they look the same apart from the deliberate team video differences above. Buttons and tap areas are HTML on top, and each slide has a text version for screen readers.
 
 ```
-Strava API → normalise → imports (6 days) → stats functions → recap JSON → slides → player / MP4
+Strava API → normalise → imports (2 days) → stats functions → recap JSON → slides → player / MP4
 ```
 
 | Path | Purpose |
@@ -134,7 +136,10 @@ Strava API → normalise → imports (6 days) → stats functions → recap JSON
 - Row-level security is on with no public policies. Only the server reads the database, and it checks membership on every party request.
 - Join, login and import endpoints are rate limited.
 - "Delete my data" revokes Strava access and deletes everything. A daily job purges expired data and accounts unused for 90 days, and should also stop Supabase pausing.
-- Webhook calls use a secret URL and are checked against the subscription ID.
+- Webhook calls use a secret URL, because Strava doesn't sign them. The daily job creates the subscription and replaces it if the URL changes. Any change on Strava deletes our copy; removing the app there deletes the person.
+- New people need an invite link, shown at the end of every recap, because Strava allows 10 people in total. Only the very first login works without one.
+- Routes near usual places are dropped before saving. Titles and places of "Only me" activities are never saved.
+- The database is reached directly with `POSTGRES_URL`, which the Supabase integration adds to Vercel.
 
 ### Failure cases
 
@@ -202,3 +207,5 @@ Native app, public launch, synchronised playback, overall winner, music, profile
 | D17 | Host powers | Remove, reopen, delete; host role passes on if they leave | Default chosen without asking | Interview | 2026-12-29 |
 | D18 | Language | Portuguese in Portugal, English elsewhere, chosen by location | User request | Interview | 2026-12-29 |
 | D19 | Hosting region | Paris for Vercel (`cdg1`), and for Supabase when it is created | User wants a European region; Paris is close to Portugal and offered by both | Interview | 2026-12-29 |
+| D20 | Copies of activities | Deleted within 2 days instead of 6, and fetched again when needed | Meets Strava's 48-hour rule for deletions even if a notification is lost; nothing changes for people using the app | Implementation | 2026-12-29 |
+| D21 | Who can connect | Invite link from anyone already in | Strangers could otherwise take the 10 places | Implementation | 2026-12-29 |

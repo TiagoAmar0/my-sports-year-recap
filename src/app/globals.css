@@ -5,6 +5,10 @@
   --color-ink: #15130f;
   --color-cobalt: #1d35e0;
   --color-sun: #ffd21f;
+  --animate-roll: roll 1.2s linear infinite;
+  @keyframes roll {
+    to { background-position: 3rem 0; }
+  }
   --font-display: var(--font-barlow-condensed), sans-serif;
   --font-sans: var(--font-barlow), sans-serif;
 }
@@ -22,4 +26,9 @@ body {
 
 button {
   touch-action: manipulation;
+}
+
+/** Checkered strip, the same as on the slides. */
+.finish-line {
+  background: conic-gradient(var(--color-ink) 25%, var(--color-paper) 0 50%, var(--color-ink) 0 75%, var(--color-paper) 0) 0 0 / 3rem 3rem;
 }

@@ -1,10 +1,10 @@
 import { geoNaturalEarth1, geoOrthographic, geoPath, type GeoContext, type GeoPermissibleObjects, type GeoProjection } from 'd3-geo'
 import type { Point } from '@/lib/stats/places'
-import { COLORS, H, W, ease, loadFonts, type Ctx } from './canvas'
+import { COLORS, H, W, ease, loadFonts, loadLogo, type Ctx } from './canvas'
 
 let land: GeoPermissibleObjects | undefined
 
-/** Everything a slide needs before its first draw. Without the map the slides still work, just without land. */
+/** Everything a slide needs before its first draw. Without the map the slides still work, just without land. Without the logo they say it in text. */
 export async function loadAssets() {
   const loadLand = async () => {
     if (land) return
@@ -12,7 +12,7 @@ export async function loadAssets() {
     const world = topology.default as unknown as Parameters<typeof feature>[0]
     land = feature(world, world.objects.land)
   }
-  await Promise.all([loadFonts(), loadLand().catch(console.error)])
+  await Promise.all([loadFonts(), loadLand().catch(console.error), loadLogo().catch(console.error)])
 }
 
 function trace(projection: GeoProjection) {

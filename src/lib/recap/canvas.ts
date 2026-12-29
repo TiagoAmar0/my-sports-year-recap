@@ -1,3 +1,5 @@
+import { APP_NAME } from '@/lib/config'
+
 export const W = 1080
 export const H = 1920
 /** Instagram and TikTok cover the top and bottom of a video with their own buttons. Keep content between these. */
@@ -43,6 +45,31 @@ export async function loadFonts() {
   family = getComputedStyle(document.documentElement).getPropertyValue('--font-barlow-condensed') || family
   await Promise.all([600, 900].map((w) => document.fonts.load(`${w} 100px ${family}`, 'Aãł')))
 }
+
+let logo: HTMLImageElement | undefined
+export async function loadLogo() {
+  const image = new Image()
+  image.src = '/powered-by-strava.svg'
+  await image.decode()
+  logo = image
+}
+
+/**
+ * Adds the credits Strava and Garmin ask for, above the slide's title. Strava's rules: its logo never moves,
+ * stays apart from our name and is never more prominent. Garmin's: visible in every image, next to the title.
+ */
+export const withCredits = (slide: Slide, garmin: string | null): Slide => ({
+  ...slide,
+  draw(ctx, t, picked) {
+    slide.draw(ctx, t, picked)
+    const top = garmin ? 74 : 130
+    rect(ctx, 0, top, W, 220 - top, COLORS.paper)
+    text(ctx, APP_NAME.toUpperCase(), MARGIN, top + 66, { size: 64, maxWidth: 520 })
+    if (logo) ctx.drawImage(logo, W - MARGIN - 330, top + 29, 330, (330 * logo.height) / logo.width)
+    else text(ctx, 'Powered by Strava', W - MARGIN, top + 60, { size: 44, weight: 600, align: 'right' })
+    if (garmin) text(ctx, garmin, MARGIN, top + 124, { size: 46, weight: 600 })
+  },
+})
 
 /** 0 to 1 with a fast start and soft landing. */
 export const ease = (t: number, start = 0, length = 0.9) => {

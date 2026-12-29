@@ -68,14 +68,24 @@ function usualPlaces(located: Activity[]): Point[] {
   return clusters.filter((c) => c.last - c.first > 14 * 86400).map((c) => c.at)
 }
 
+const awayFrom = (usual: Point[], at: Point) => Math.min(...usual.map((u) => km(u, at)))
+const AWAY_KM = 100
+
+/** Trips are the only routes ever shown, so we don't store the others. */
+export function dropHomeRoutes(activities: Activity[]): Activity[] {
+  const usual = usualPlaces(activities.filter((a) => a.at))
+  const away = (a: Activity) => a.at && usual.length > 0 && awayFrom(usual, a.at) > AWAY_KM
+  return activities.map((a) => (a.polyline && !away(a) ? { ...a, polyline: null } : a))
+}
+
 export function findTrips(activities: Activity[], placeName: PlaceName): Trip[] {
   const located = activities.filter((a) => a.at)
   const usual = usualPlaces(located)
   if (!usual.length) return [] // can't tell home from away
   const groups: { at: Point; away: number; items: Activity[] }[] = []
   for (const a of located) {
-    const away = Math.min(...usual.map((u) => km(u, a.at!)))
-    if (away <= 100) continue
+    const away = awayFrom(usual, a.at!)
+    if (away <= AWAY_KM) continue
     const group = groups.find((g) => km(g.at, a.at!) <= 50 && a.startUtc - g.items.at(-1)!.startUtc <= 14 * 86400)
     if (group) group.items.push(a)
     else groups.push({ at: a.at!, away, items: [a] })

@@ -3,6 +3,8 @@ import { findTrips, type PlaceName, type Trip } from './places'
 
 export type Totals = { count: number; moving: number; distance: number; climb: number }
 export type Highlight = { name: string; sport: Sport; date: string; moving: number; distance: number; kudos: number }
+/** Garmin devices behind the numbers, most used first, and whether they recorded everything. */
+export type Garmin = { devices: string[]; all: boolean } | null
 export type Recap = {
   year: number
   name: string
@@ -21,6 +23,7 @@ export type Recap = {
   longest: Highlight | null
   kudos: Highlight | null
   trips: Trip[]
+  garmin: Garmin
 }
 
 export const total = (activities: Activity[]): Totals => ({
@@ -29,6 +32,12 @@ export const total = (activities: Activity[]): Totals => ({
   distance: activities.reduce((sum, a) => sum + a.distance, 0),
   climb: activities.reduce((sum, a) => sum + a.climb, 0),
 })
+
+export function garminDevices(activities: Activity[]): Garmin {
+  const byDevice = Object.groupBy(activities, (a) => a.garmin ?? '')
+  const devices = Object.keys(byDevice).filter(Boolean).sort((a, b) => byDevice[b]!.length - byDevice[a]!.length)
+  return devices.length ? { devices, all: !byDevice[''] } : null
+}
 
 const DAY = 86400_000
 const utcDay = (date: string) => Date.parse(`${date.slice(0, 10)}T00:00:00Z`)
@@ -94,5 +103,6 @@ export function buildRecap(name: string, activities: Activity[], year: number, n
     longest: highlight(activities, (a) => a.moving),
     kudos: highlight(activities, (a) => a.kudos),
     trips: findTrips(activities, placeName),
+    garmin: garminDevices(activities),
   }
 }

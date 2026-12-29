@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest'
 import { encodePolyline, fakeActivity as fake, fakeAthletes } from '@/lib/fixtures/athletes'
-import { formatPlace, langFor, messages } from '@/lib/i18n'
+import { formatPlace, garminCredit, langFor, messages } from '@/lib/i18n'
 import { cleanActivities, type StravaActivity } from '@/lib/strava/clean'
 import type { Member } from './awards'
-import { activeDates, buildRecap, longestStreak } from './individual'
+import { activeDates, buildRecap, garminDevices, longestStreak } from './individual'
 import { buildPartyRecap, forSharing } from './party'
-import { NOWHERE, decodePolyline, findTrips, km, trimRoute, type Point } from './places'
+import { NOWHERE, decodePolyline, dropHomeRoutes, findTrips, km, trimRoute, type Point } from './places'
 import { placeName } from './placeName'
 
 const NOW = new Date('2026-12-29T12:00:00Z')
@@ -176,4 +176,21 @@ test('every award reads properly in both languages', () => {
   expect(messages.en.awards.sofaSpecialist[1](day)).toBe('Only 1 active day all year')
   expect(messages.pt.awards.sofaSpecialist[1](day)).toBe('Só 1 dia ativo no ano inteiro')
   expect(messages.pt.awards.longHauler[1]({ value: 9000 })).toBe('2,5 horas de uma só vez')
+})
+
+test('Garmin gets credit whenever its devices recorded something', () => {
+  const credit = (...devices: (string | null)[]) =>
+    garminCredit(garminDevices(clean(devices.map((device_name, i) => at(`2026-05-0${i + 1}T08:00`, { device_name })))), 'en')
+  expect(credit('Apple Watch', null)).toBeNull()
+  expect(credit('Garmin Edge 540', 'Garmin Forerunner 265', 'Garmin Forerunner 265')).toBe('Garmin Forerunner 265, Garmin Edge 540')
+  expect(credit('Garmin Edge 540', 'Zwift')).toBe('Includes data from Garmin Edge 540')
+  expect(credit('Garmin A', 'Garmin B', 'Garmin C', 'Garmin D')).toBe('Includes data from Garmin devices')
+})
+
+test('only routes far from home are stored', () => {
+  const route = { map: { summary_polyline: encodePolyline([[1, 1], [2, 2]]) } }
+  const home = days(20, '2026-01-01', { start_latlng: PORTO, ...route })
+  const trip = at('2026-06-01T08:00', { start_latlng: TOKYO, ...route })
+  expect(dropHomeRoutes(clean([...home, trip])).filter((a) => a.polyline).map((a) => a.at)).toEqual([TOKYO])
+  expect(dropHomeRoutes(clean([trip])).filter((a) => a.polyline)).toEqual([]) // can't tell home from away
 })

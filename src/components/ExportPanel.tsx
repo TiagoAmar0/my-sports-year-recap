@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { button } from '@/components/button'
 import { useMessages } from '@/components/Lang'
 import { SLIDE_SECONDS, type Slide } from '@/lib/recap/canvas'
 import { canMakeVideo, makeImages, makeVideo } from '@/lib/video/export'
@@ -13,8 +14,6 @@ type State =
 
 /** One minute of video. */
 const MAX_SLIDES = 60 / SLIDE_SECONDS
-
-export const button = 'min-h-14 w-full cursor-pointer px-6 font-display text-2xl font-black uppercase active:translate-y-0.5'
 
 export function ExportPanel({ slides }: { slides: Slide[] }) {
   const m = useMessages().export

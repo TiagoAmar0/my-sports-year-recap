@@ -1,4 +1,6 @@
+import { RECAP_YEAR } from '@/lib/config'
 import type { AwardFacts, AwardId } from '@/lib/stats/awards'
+import type { Garmin } from '@/lib/stats/individual'
 import type { Unit } from '@/lib/stats/party'
 import type { Place } from '@/lib/stats/places'
 import type { Sport } from '@/lib/strava/clean'
@@ -94,6 +96,44 @@ const ptAwards: AwardText = {
 }
 
 const en = {
+  garmin: (devices: string) => `Includes data from ${devices}`,
+  garminDevices: 'Garmin devices',
+  home: {
+    open: 'Open my recap',
+    demo: 'See an example first',
+    before: 'Before you connect',
+    points: [
+      `We read your ${RECAP_YEAR} activities through Strava: sport, date, time, distance, climbing, kudos, title, place, route and device. We also read your first name.`,
+      'Activities only you can see count in your totals. They are never singled out, and we don’t store their titles or places.',
+      'We keep a copy for two days at most, then delete it. Nobody else sees your recap unless you share it.',
+      'You can delete everything at any time, at the end of your recap or by removing the app in your Strava settings. We confirm when it’s done.',
+    ],
+    privacy: 'Privacy and contact',
+  },
+  notices: {
+    denied: 'You didn’t give access on Strava, so there is no recap to show. You can try again.',
+    scope: 'We need permission to view your activities. Try again and leave that box ticked on Strava.',
+    invite: 'This recap is for friends only. Ask one of them for their invite link, open it and connect again.',
+    full: 'The group is full. Strava lets this app connect 10 people at most.',
+    browser: 'This browser lost your sign-in. If you came from another app, open this page in Safari or Chrome and connect again.',
+    busy: 'Too many attempts. Wait 15 minutes and try again.',
+    failed: 'We couldn’t reach Strava. Try again in a few minutes.',
+    revoked: 'Our access to your Strava was removed, so we deleted your data. Connect again to see your recap.',
+    deleted: 'Done. We deleted all your data and removed our access to your Strava.',
+    deletedOnly: 'We deleted all your data. Strava didn’t answer when we removed our access, so check My Apps in your Strava settings.',
+  },
+  account: {
+    loading: 'Getting your year from Strava',
+    loadingLine: 'This can take a few seconds.',
+    failedTitle: 'We couldn’t get your year',
+    retry: 'Try again',
+    invite: 'Invite a friend',
+    inviteText: 'Make your own year in sport recap:',
+    copied: 'Link copied',
+    remove: 'Delete my data',
+    removeLine: 'This deletes everything we have about you and removes our access to your Strava. Your activities on Strava stay as they are.',
+    removeNow: 'Delete everything',
+  },
   tagline: 'Your year in sport, as a recap you can share.',
   sports: enSports,
   units: enUnits,
@@ -157,6 +197,44 @@ const en = {
 }
 
 const pt: typeof en = {
+  garmin: (devices) => `Inclui dados de ${devices}`,
+  garminDevices: 'dispositivos Garmin',
+  home: {
+    open: 'Abrir o meu resumo',
+    demo: 'Ver um exemplo primeiro',
+    before: 'Antes de ligares',
+    points: [
+      `Lemos as tuas atividades de ${RECAP_YEAR} através do Strava: desporto, data, duração, distância, desnível, kudos, título, local, percurso e dispositivo. Lemos também o teu primeiro nome.`,
+      'As atividades que só tu podes ver contam para os totais. Nunca são destacadas, e não guardamos o título nem o local.',
+      'Guardamos uma cópia durante dois dias, no máximo, e depois apagamos. Mais ninguém vê o teu resumo, a não ser que o partilhes.',
+      'Podes apagar tudo quando quiseres, no fim do resumo ou removendo a app nas definições do Strava. Confirmamos quando estiver feito.',
+    ],
+    privacy: 'Privacidade e contacto',
+  },
+  notices: {
+    denied: 'Não deste acesso no Strava, por isso não há resumo para mostrar. Podes tentar outra vez.',
+    scope: 'Precisamos de autorização para ver as tuas atividades. Tenta outra vez e deixa essa opção marcada no Strava.',
+    invite: 'Este resumo é só para amigos. Pede a um deles o link de convite, abre-o e liga outra vez.',
+    full: 'O grupo está cheio. O Strava só deixa esta app ligar 10 pessoas.',
+    browser: 'Este browser perdeu o teu início de sessão. Se vieste de outra app, abre esta página no Safari ou no Chrome e liga outra vez.',
+    busy: 'Demasiadas tentativas. Espera 15 minutos e tenta outra vez.',
+    failed: 'Não conseguimos falar com o Strava. Tenta outra vez daqui a uns minutos.',
+    revoked: 'O nosso acesso ao teu Strava foi removido, por isso apagámos os teus dados. Liga outra vez para veres o teu resumo.',
+    deleted: 'Feito. Apagámos todos os teus dados e removemos o nosso acesso ao teu Strava.',
+    deletedOnly: 'Apagámos todos os teus dados. O Strava não respondeu quando removemos o nosso acesso, por isso confirma em “As minhas aplicações”, nas definições do Strava.',
+  },
+  account: {
+    loading: 'A buscar o teu ano ao Strava',
+    loadingLine: 'Pode demorar uns segundos.',
+    failedTitle: 'Não conseguimos buscar o teu ano',
+    retry: 'Tentar outra vez',
+    invite: 'Convidar um amigo',
+    inviteText: 'Faz também o resumo do teu ano de desporto:',
+    copied: 'Link copiado',
+    remove: 'Apagar os meus dados',
+    removeLine: 'Isto apaga tudo o que temos sobre ti e remove o nosso acesso ao teu Strava. As tuas atividades no Strava ficam como estão.',
+    removeNow: 'Apagar tudo',
+  },
   tagline: 'O teu ano de desporto, num resumo para partilhar.',
   sports: ptSports,
   units: ptUnits,
@@ -220,6 +298,14 @@ const pt: typeof en = {
 }
 
 export const messages = { en, pt }
+
+/** Garmin asks for "Garmin [device model]", and for Garmin to be named as one of several sources when it is. */
+export function garminCredit(garmin: Garmin, lang: Lang) {
+  if (!garmin) return null
+  const devices = garmin.devices.join(', ')
+  if (garmin.devices.length > 3) return messages[lang].garmin(messages[lang].garminDevices)
+  return garmin.all ? devices : messages[lang].garmin(devices)
+}
 
 export function formatPlace({ town, country }: Place, lang: Lang) {
   if (!country) return messages[lang].offTheGrid

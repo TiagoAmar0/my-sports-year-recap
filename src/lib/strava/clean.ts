@@ -16,6 +16,7 @@ export type StravaActivity = {
   trainer: boolean
   start_latlng: [number, number] | [] | null
   map?: { summary_polyline: string | null } | null
+  device_name?: string | null
 }
 
 const GROUPS = {
@@ -57,6 +58,8 @@ export type Activity = {
   manual: boolean
   at: [number, number] | null
   polyline: string | null
+  /** Only Garmin devices, because Garmin requires credit wherever its data shows up. */
+  garmin: string | null
 }
 
 function normalise(a: StravaActivity): Activity {
@@ -80,6 +83,7 @@ function normalise(a: StravaActivity): Activity {
     manual: a.manual,
     at: !hidden && a.start_latlng?.length === 2 ? a.start_latlng : null,
     polyline: hidden ? null : a.map?.summary_polyline || null,
+    garmin: a.device_name?.startsWith('Garmin') ? a.device_name : null,
   }
 }
 

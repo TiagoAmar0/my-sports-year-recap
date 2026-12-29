@@ -1,6 +1,6 @@
 import { BY_DISTANCE, overlapSeconds, type Activity, type Sport } from '@/lib/strava/clean'
 import { giveAwards, type Award, type Member } from './awards'
-import { activeDates, isSoFar, longestStreak, total } from './individual'
+import { activeDates, garminDevices, isSoFar, longestStreak, total, type Garmin } from './individual'
 import { findTrips, km, type PlaceName, type Trip } from './places'
 
 export type Unit = 'time' | 'distance' | 'climb' | 'days' | 'count'
@@ -18,6 +18,7 @@ export type PartyRecap = {
   duo: { members: [string, string]; count: number } | null
   trips: (Trip & { member: string })[]
   contributions: Contribution[]
+  garmin: Garmin
 }
 
 type Measure = (activities: Activity[]) => number
@@ -94,6 +95,7 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
       .sort((a, b) => b.away - a.away)
       .slice(0, 6),
     contributions: (['time', 'distance', 'climb', 'days', 'count'] as const).map(contribution).filter((c) => c.total > 0),
+    garmin: garminDevices(everyone),
   }
 }
 
