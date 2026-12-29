@@ -5,7 +5,7 @@ import { cleanActivities, type StravaActivity } from '@/lib/strava/clean'
 import type { Member } from './awards'
 import { PERSONAS, compare, persona } from './fun'
 import { activeDates, buildRecap, garminDevices, longestStreak } from './individual'
-import { buildPartyRecap, forSharing } from './party'
+import { buildPartyRecap, forSharing, uniqueNames } from './party'
 import { NOWHERE, decodePolyline, dropHomeRoutes, findTrips, km, trimRoute, type Point } from './places'
 import { placeName } from './placeName'
 
@@ -241,6 +241,15 @@ test('every type of athlete can come up', () => {
   expect(Object.keys(cases).sort()).toEqual([...PERSONAS].sort())
   for (const [id, list] of Object.entries(cases)) expect(persona(clean(list))?.id).toBe(id)
   expect(persona(clean(days(4, '2026-01-01')))).toBeNull()
+})
+
+test('namesakes get letters of their surname until they differ', () => {
+  const names = (...people: string[]) => uniqueNames(people.map((p, i) => ({ name: p.split('|')[0], surname: p.split('|')[1], bib: i + 1 })))
+  expect(names('Rui|Costa', 'Ana|Costa')).toEqual(['Rui', 'Ana'])
+  expect(names('Rui|Silva', 'Rui|Santos', 'Rui|Amaro', 'Ana|Sá')).toEqual(['Rui Si', 'Rui Sa', 'Rui A', 'Ana'])
+  expect(names('João|Silva', 'Joao|silvano')).toEqual(['João Silva', 'Joao silvan'])
+  expect(names('Rui|Amaro', 'Rui|Amaro Jorge', 'Rui|')).toEqual(['Rui Amaro', 'Rui Amaro J', 'Rui'])
+  expect(names('Rui|Sá', 'Rui|Sa', 'Eva|', 'Eva|')).toEqual(['Rui Sá 1', 'Rui Sa 2', 'Eva 3', 'Eva 4'])
 })
 
 test('best times keep the fastest, rank ascending in a team, and are cut for sharing', () => {

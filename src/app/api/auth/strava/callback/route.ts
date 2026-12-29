@@ -34,13 +34,14 @@ export async function GET(request: NextRequest) {
     const user = {
       id: athlete.id,
       name: athlete.firstname?.trim() || athlete.lastname?.trim() || 'Athlete',
+      surname: (athlete.firstname?.trim() && athlete.lastname?.trim()) || '',
       access_token: encrypt(tokens.access_token),
       refresh_token: encrypt(tokens.refresh_token),
       token_expires_at: new Date(tokens.expires_at * 1000),
     }
     await sql`
       insert into users ${sql(user)}
-      on conflict (id) do update set name = excluded.name, access_token = excluded.access_token, refresh_token = excluded.refresh_token,
+      on conflict (id) do update set name = excluded.name, surname = excluded.surname, access_token = excluded.access_token, refresh_token = excluded.refresh_token,
         token_expires_at = excluded.token_expires_at, last_seen_at = now()`
     // They may have changed what we can see.
     await sql`delete from imports where user_id = ${athlete.id}`

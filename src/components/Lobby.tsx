@@ -72,7 +72,7 @@ export function Lobby({ party }: { party: Party }) {
                 <span>{x.bib === live.me && m.you}</span>
               </p>
               <p className="text-center font-display text-7xl leading-none font-black">{x.bib}</p>
-              <p className="truncate text-center font-display text-2xl font-black uppercase">{x.name}</p>
+              <p className="text-center font-display text-2xl leading-none wrap-break-word font-black uppercase">{x.name}</p>
               <p className={`mt-1 px-1 text-center font-semibold ${x.state === 'ready' ? 'bg-sun' : ''}`}>{m.states[x.bib === live.me && importing ? 'importing' : x.state]}</p>
               {host && x.bib !== live.me && (
                 <form action={remove.bind(null, live.code, x.bib)} className="mt-auto">

@@ -114,6 +114,19 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
   }
 }
 
+/** First names, plus as many letters of the surname as it takes to tell namesakes apart, or the bib number if the whole name is the same. */
+export function uniqueNames(people: { name: string; surname: string; bib: number }[]) {
+  const plain = (s: string) => s.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  return people.map((p) => {
+    const others = people.filter((o) => o !== p && plain(o.name) === plain(p.name)).map((o) => plain(o.surname))
+    if (!others.length) return p.name
+    const letters = [...p.surname]
+    const enough = letters.findIndex((_, i) => !others.some((o) => o.startsWith(plain(letters.slice(0, i + 1).join('')))))
+    const surname = enough < 0 ? p.surname : letters.slice(0, enough + 1).join('')
+    return [p.name, surname, others.includes(plain(p.surname)) && p.bib].filter(Boolean).join(' ')
+  })
+}
+
 /** What may appear in a video anyone can post: top 3 only, no teasing, and only the top contributor named. */
 export function forSharing(recap: PartyRecap): PartyRecap {
   const top = <T extends Board>(b: T): T => ({ ...b, rows: b.rows.filter((r) => r.rank <= 3 && r.value > 0).slice(0, 3) })

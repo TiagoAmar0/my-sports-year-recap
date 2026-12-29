@@ -122,7 +122,7 @@ Strava API → normalise → imports (2 days) → stats functions → recap JSON
 | `supabase/migrations/` | Database schema |
 
 **Tables**
-- `users`: athlete ID, name, encrypted tokens, units
+- `users`: athlete ID, name, surname, encrypted tokens, units
 - `imports`: user, year, minimal activity fields, `expires_at`
 - `parties`: code, host, year, status, recap JSON, `recap_expires_at` (only the recap is cleared)
 - `party_members`: bib number, consent time, import status
@@ -222,3 +222,4 @@ Native app, public launch, synchronised playback, overall winner, music, profile
 | D29 | What the team receives | Bib numbers, names and results. No Strava ids, routes or activity titles. The host is whoever joined first. An open team's code also works as an invite to the app | Every member's phone receives the whole recap | Implementation | 2026-12-29 |
 | D30 | Garmin credit | Small text in a footer under the content | User request; Garmin allows a header or footer for combined data and asks that it is visible in every image, but not hidden in a footnote | User request | 2026-12-29 |
 | D31 | Best times | Each one shows the name of the activity it comes from, in the individual recap only | User request; titles aren't shared with the team (D29) | User request | 2026-12-29 |
+| D32 | Same first name in a team | Letters of the surname are added until the names differ, or the bib number when the whole name is the same. The surname is stored for this only | User request | User request | 2026-12-29 |

@@ -150,7 +150,7 @@ const en = {
     demo: 'See an example first',
     before: 'Before you connect',
     points: [
-      `We read your ${RECAP_YEAR} activities through Strava: sport, date, time, distance, climbing, height, kudos, records, races, best running times, title, place, route and device. We also read your first name.`,
+      `We read your ${RECAP_YEAR} activities through Strava: sport, date, time, distance, climbing, height, kudos, records, races, best running times, title, place, route and device. We also read your name.`,
       'Activities only you can see count in your totals. They are never singled out, and we don’t store their titles or places.',
       'We keep a copy for two days at most, then delete it. Nobody else sees your recap unless you share it or join a team.',
       'You can delete everything at any time, at the end of your recap or by removing the app in your Strava settings. We confirm when it’s done.',
@@ -185,7 +185,7 @@ const en = {
     invited: 'You’re invited',
     sharedTitle: 'What the team will see',
     shared: [
-      'Your first name, totals, active days, streaks, sports, best running times, number of races and awards, some of them teasing.',
+      'Your first name (with letters of your surname if someone has the same one), totals, active days, streaks, sports, best running times, number of races and awards, some of them teasing.',
       'The towns of your furthest trips, and how often two of you were out together. Never your routes, titles or usual places.',
       'Activities only you can see count in the totals, but are never singled out.',
       'Any member can save and post the team video. It shows only the top 3 and kind awards.',
@@ -324,7 +324,7 @@ const pt: typeof en = {
     demo: 'Ver um exemplo primeiro',
     before: 'Antes de ligares',
     points: [
-      `Lemos as tuas atividades de ${RECAP_YEAR} através do Strava: desporto, data, duração, distância, desnível, altitude, kudos, recordes, provas, melhores tempos de corrida, título, local, percurso e dispositivo. Lemos também o teu primeiro nome.`,
+      `Lemos as tuas atividades de ${RECAP_YEAR} através do Strava: desporto, data, duração, distância, desnível, altitude, kudos, recordes, provas, melhores tempos de corrida, título, local, percurso e dispositivo. Lemos também o teu nome.`,
       'As atividades que só tu podes ver contam para os totais. Nunca são destacadas, e não guardamos o título nem o local.',
       'Guardamos uma cópia durante dois dias, no máximo, e depois apagamos. Mais ninguém vê o teu resumo, a não ser que o partilhes ou entres numa equipa.',
       'Podes apagar tudo quando quiseres, no fim do resumo ou removendo a app nas definições do Strava. Confirmamos quando estiver feito.',
@@ -359,7 +359,7 @@ const pt: typeof en = {
     invited: 'Tens um convite',
     sharedTitle: 'O que a equipa vai ver',
     shared: [
-      'O teu primeiro nome, totais, dias ativos, sequências, desportos, melhores tempos de corrida, número de provas e prémios, alguns deles a brincar contigo.',
+      'O teu primeiro nome (com letras do apelido, se alguém tiver o mesmo), totais, dias ativos, sequências, desportos, melhores tempos de corrida, número de provas e prémios, alguns deles a brincar contigo.',
       'As localidades das tuas viagens mais longe, e quantas vezes dois de vocês treinaram juntos. Nunca os percursos, os títulos nem os teus sítios do costume.',
       'As atividades que só tu podes ver contam para os totais, mas nunca são destacadas.',
       'Qualquer membro pode guardar e publicar o vídeo da equipa. Só mostra o top 3 e os prémios simpáticos.',

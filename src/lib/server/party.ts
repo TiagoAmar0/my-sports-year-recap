@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { RECAP_YEAR } from '@/lib/config'
 import type { Member } from '@/lib/stats/awards'
-import { buildPartyRecap, type PartyRecap } from '@/lib/stats/party'
+import { buildPartyRecap, uniqueNames, type PartyRecap } from '@/lib/stats/party'
 import { placeName } from '@/lib/stats/placeName'
 import { db } from './db'
 import { loadYear } from './users'
@@ -25,21 +25,23 @@ export async function getParty(code: string, userId: string | null): Promise<Par
   const sql = db()
   const [party] = await sql`select code, year, started, recap is not null as built from parties where code = ${code}`
   if (!party) return null
-  const rows = await sql`
-    select m.user_id::text as id, m.bib, u.name, m.import_failed, exists (select from imports i where i.user_id = m.user_id and i.year = ${party.year}) as ready
+  const rows = await sql<{ id: string; bib: number; name: string; surname: string; import_failed: boolean; ready: boolean }[]>`
+    select m.user_id::text as id, m.bib, u.name, u.surname, m.import_failed, exists (select from imports i where i.user_id = m.user_id and i.year = ${party.year}) as ready
     from party_members m join users u on u.id = m.user_id where m.code = ${code} order by m.consented_at, m.bib`
+  const names = uniqueNames(rows)
   return {
     code, year: party.year, started: party.started, built: party.built,
-    members: rows.map((r) => ({ bib: r.bib, name: r.name, state: r.ready ? 'ready' : r.import_failed ? 'failed' : 'importing' })),
+    members: rows.map((r, i) => ({ bib: r.bib, name: names[i], state: r.ready ? 'ready' : r.import_failed ? 'failed' : 'importing' })),
     me: rows.find((r) => r.id === userId)?.bib ?? null,
     host: rows[0]?.bib ?? null,
   }
 }
 
 export async function myParties(userId: string) {
-  return db()<{ code: string; year: number; names: string }[]>`
-    select p.code, p.year, (select string_agg(u.name, ', ' order by o.bib) from party_members o join users u on u.id = o.user_id where o.code = p.code) as names
+  const parties = await db()<{ code: string; year: number; people: Parameters<typeof uniqueNames>[0] }[]>`
+    select p.code, p.year, (select json_agg(json_build_object('name', u.name, 'surname', u.surname, 'bib', o.bib) order by o.bib) from party_members o join users u on u.id = o.user_id where o.code = p.code) as people
     from parties p join party_members m on m.code = p.code where m.user_id = ${userId} order by p.created_at desc`
+  return parties.map(({ people, ...party }) => ({ ...party, names: uniqueNames(people).join(', ') }))
 }
 
 /** Opens a party with this person as host. */
@@ -112,11 +114,13 @@ export async function buildRecap(code: string): Promise<'built' | 'busy' | 'fail
     // Someone may leave, or get a newer copy, while we work. Then the version has moved on and we start over.
     for (let attempt = 0; attempt < 3; attempt++) {
       const [{ version }] = await sql`select version from parties where code = ${code}`
-      const people = await sql`select m.user_id::text as id, m.bib, u.name from party_members m join users u on u.id = m.user_id where m.code = ${code} order by m.bib`
+      const people = await sql<{ id: string; bib: number; name: string; surname: string }[]>`select m.user_id::text as id, m.bib, u.name, u.surname from party_members m join users u on u.id = m.user_id where m.code = ${code} order by m.bib`
+      const names = uniqueNames(people)
       const members: Member[] = []
       const missing: string[] = []
       for (let from = 0; from < people.length; from += 3) {
-        await Promise.all(people.slice(from, from + 3).map(async ({ id, bib, name }) => {
+        await Promise.all(people.slice(from, from + 3).map(async ({ id, bib }, i) => {
+          const name = names[from + i]
           try {
             // Everyone in the party receives this recap, so it carries bib numbers and no Strava ids.
             members.push({ id: String(bib), name, bib, activities: await loadYear(id, party.year) })

@@ -62,6 +62,21 @@ test('friends join with the link or the code, after agreeing to share', async ({
   await marta.screenshot({ path: 'test-results/lobby.png', fullPage: true })
 })
 
+test('people with the same first name get letters of their surname', async ({ request }) => {
+  await sql(request, `update users set name = 'Marta', surname = 'Santos' where id = ${JOAO}`)
+  await expect(marta.getByText('Marta Si', { exact: true })).toBeVisible()
+  await expect(marta.getByText('Marta Sa', { exact: true })).toBeVisible()
+  await marta.setViewportSize({ width: 320, height: 800 })
+  await marta.screenshot({ path: 'test-results/lobby-namesakes.png', fullPage: true })
+  await marta.setViewportSize({ width: 390, height: 844 })
+  const teams = await marta.context().newPage()
+  await teams.goto('/party')
+  await expect(teams.getByText('Marta Si, Marta Sa, Inês')).toBeVisible()
+  await teams.close()
+  await sql(request, `update users set name = 'João', surname = 'Silva' where id = ${JOAO}`)
+  await expect(marta.getByText('João', { exact: true })).toBeVisible()
+})
+
 test('people outside the team see and change nothing', async ({ browser, request }) => {
   const stranger = await phone(browser)
   await stranger.goto(`/party/${code}`)

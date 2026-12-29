@@ -76,7 +76,7 @@ createServer(async (request, response) => {
     }
     const athlete = athletes.find((a) => `code-${a.id}` === body.get('code'))
     // Expires at once, so every first import also tests swapping the tokens.
-    return send(200, { ...issue(athlete.id, 0), athlete: { id: athlete.id, firstname: athlete.name } })
+    return send(200, { ...issue(athlete.id, 0), athlete: { id: athlete.id, firstname: athlete.name, lastname: 'Silva' } })
   }
   if (key === 'POST /oauth/revoke') {
     if (request.headers.authorization !== `Basic ${Buffer.from('1:strava-secret').toString('base64')}`) return send(401, {})
