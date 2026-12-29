@@ -1,0 +1,104 @@
+/** The fields we use from Strava's activity list (GET /athlete/activities). */
+export type StravaActivity = {
+  id: number
+  name: string
+  sport_type: string
+  start_date: string
+  /** Local wall-clock time, which Strava labels "Z" even though it isn't UTC. */
+  start_date_local: string
+  elapsed_time: number
+  moving_time: number
+  distance: number
+  total_elevation_gain: number
+  kudos_count: number
+  manual: boolean
+  private: boolean
+  trainer: boolean
+  start_latlng: [number, number] | [] | null
+  map?: { summary_polyline: string | null } | null
+}
+
+const GROUPS = {
+  run: ['Run', 'TrailRun'],
+  indoorRun: ['VirtualRun'],
+  ride: ['Ride', 'MountainBikeRide', 'GravelRide', 'Velomobile', 'Handcycle'],
+  indoorRide: ['VirtualRide'],
+  eride: ['EBikeRide', 'EMountainBikeRide'],
+  swim: ['Swim'],
+  walk: ['Walk', 'Hike'],
+  snow: ['AlpineSki', 'BackcountrySki', 'NordicSki', 'Snowboard', 'Snowshoe', 'IceSkate'],
+  water: ['Rowing', 'VirtualRow', 'Kayaking', 'Canoeing', 'StandUpPaddling', 'Surfing', 'Kitesurf', 'Windsurf', 'Sail'],
+  gym: ['WeightTraining', 'Workout', 'Crossfit', 'HighIntensityIntervalTraining', 'Elliptical', 'StairStepper', 'Yoga', 'Pilates'],
+  court: ['Soccer', 'Tennis', 'Padel', 'Badminton', 'Squash', 'TableTennis', 'Pickleball', 'Racquetball', 'Basketball', 'Volleyball', 'Golf', 'Cricket'],
+} as const
+
+export type Sport = keyof typeof GROUPS | 'other'
+
+/** Sports ranked by distance. Everything else is ranked by time. */
+export const BY_DISTANCE: ReadonlySet<Sport> = new Set(['run', 'ride', 'eride', 'swim', 'walk'])
+
+const SPORT_OF = new Map(Object.entries(GROUPS).flatMap(([sport, types]) => types.map((type) => [type as string, sport as Sport])))
+
+export type Activity = {
+  id: number
+  /** Null for "Only me" activities: counted in totals, never singled out. */
+  name: string | null
+  private: boolean
+  sport: Sport
+  /** Local time, e.g. 2026-05-03T07:30:00 */
+  start: string
+  /** Unix seconds, for comparing people in different time zones. */
+  startUtc: number
+  elapsed: number
+  moving: number
+  distance: number
+  climb: number
+  kudos: number
+  manual: boolean
+  at: [number, number] | null
+  polyline: string | null
+}
+
+function normalise(a: StravaActivity): Activity {
+  let sport = SPORT_OF.get(a.sport_type) ?? 'other'
+  if (sport === 'ride' && a.trainer) sport = 'indoorRide'
+  const virtual = sport === 'indoorRide' || a.sport_type.startsWith('Virtual')
+  const lifted = sport === 'eride' || a.sport_type === 'AlpineSki' || a.sport_type === 'Snowboard'
+  const hidden = virtual || a.private
+  return {
+    id: a.id,
+    name: a.private ? null : a.name,
+    private: a.private,
+    sport,
+    start: a.start_date_local.slice(0, 19),
+    startUtc: Date.parse(a.start_date) / 1000,
+    elapsed: a.elapsed_time,
+    moving: a.moving_time,
+    distance: virtual ? 0 : a.distance,
+    climb: virtual || lifted ? 0 : a.total_elevation_gain,
+    kudos: a.private ? 0 : a.kudos_count,
+    manual: a.manual,
+    at: !hidden && a.start_latlng?.length === 2 ? a.start_latlng : null,
+    polyline: hidden ? null : a.map?.summary_polyline || null,
+  }
+}
+
+export const overlapSeconds = (a: Activity, b: Activity) =>
+  Math.min(a.startUtc + a.elapsed, b.startUtc + b.elapsed) - Math.max(a.startUtc, b.startUtc)
+
+/** Same workout from two devices: keep the longer when they overlap by 80% of the longer one. */
+function dropDuplicates(activities: Activity[]) {
+  const kept: Activity[] = []
+  for (const a of activities.toSorted((x, y) => y.elapsed - x.elapsed)) {
+    if (!kept.some((k) => k.elapsed > 0 && overlapSeconds(a, k) >= 0.8 * k.elapsed)) kept.push(a)
+  }
+  return kept.sort((x, y) => x.startUtc - y.startUtc)
+}
+
+/** Applies every "what counts" rule, so the stats code can simply add things up. */
+export function cleanActivities(raw: StravaActivity[], year: number): Activity[] {
+  const inYear = raw.filter((a) => a.start_date_local.startsWith(`${year}-`)).map(normalise)
+  const visible = new Set(inYear.filter((a) => !a.private).map((a) => a.sport))
+  // A sport someone only does privately would give itself away in the breakdown.
+  return dropDuplicates(inYear).map((a) => (visible.has(a.sport) ? a : { ...a, sport: 'other' }))
+}

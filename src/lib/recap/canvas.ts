@@ -1,0 +1,94 @@
+export const W = 1080
+export const H = 1920
+/** Instagram and TikTok cover the top and bottom of a video with their own buttons. Keep content between these. */
+export const TOP = 250
+export const BOTTOM = 1560
+export const MARGIN = 80
+
+export const COLORS = {
+  paper: '#f5f1e6',
+  ink: '#15130f',
+  cobalt: '#1d35e0',
+  sun: '#ffd21f',
+  pine: '#0b5c46',
+  pink: '#ff7aa8',
+  sky: '#8fd3ff',
+  berry: '#8a1246',
+} as const
+
+export type Ctx = CanvasRenderingContext2D
+
+export type Slide = {
+  id: string
+  /** What the slide says, for screen readers. */
+  alt: string
+  /** Draws the whole slide. `t` is seconds since the slide appeared; everything must be settled by 2s. */
+  draw: (ctx: Ctx, t: number) => void
+}
+
+export const SLIDE_SECONDS = 4
+
+let family = 'sans-serif'
+
+/** Canvas doesn't wait for web fonts, so load them before the first draw. */
+export async function loadFonts() {
+  family = getComputedStyle(document.documentElement).getPropertyValue('--font-barlow-condensed') || family
+  await Promise.all([600, 900].map((w) => document.fonts.load(`${w} 100px ${family}`, 'Aãł')))
+}
+
+/** 0 to 1 with a fast start and soft landing. */
+export const ease = (t: number, start = 0, length = 0.9) => {
+  const x = Math.min(1, Math.max(0, (t - start) / length))
+  return 1 - (1 - x) ** 4
+}
+
+type TextStyle = { size: number; weight?: 600 | 900; color?: string; align?: CanvasTextAlign; maxWidth?: number }
+
+/** Draws one line, shrinking it to fit `maxWidth`. Returns the font size used. */
+export function text(ctx: Ctx, value: string, x: number, y: number, style: TextStyle) {
+  const { weight = 900, color = COLORS.ink, align = 'left', maxWidth = W - 2 * MARGIN } = style
+  let { size } = style
+  ctx.font = `${weight} ${size}px ${family}`
+  const width = ctx.measureText(value).width
+  if (width > maxWidth) {
+    size = Math.floor((size * maxWidth) / width)
+    ctx.font = `${weight} ${size}px ${family}`
+  }
+  ctx.fillStyle = color
+  ctx.textAlign = align
+  ctx.textBaseline = 'alphabetic'
+  ctx.fillText(value, x, y)
+  return size
+}
+
+export function background(ctx: Ctx, color: string) {
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, W, H)
+}
+
+/** Finish-line strip that rolls sideways. */
+export function finishLine(ctx: Ctx, y: number, t: number, color: string = COLORS.ink) {
+  const s = 60
+  const shift = (t * 40) % (2 * s)
+  ctx.fillStyle = color
+  for (let row = 0; row < 2; row++) {
+    for (let x = -2 * s + (row * s) - shift; x < W + s; x += 2 * s) ctx.fillRect(x + 2 * s, y + row * s, s, s)
+  }
+}
+
+/** Race bib with punched corners. */
+export function bib(ctx: Ctx, x: number, y: number, w: number, number: string, name: string, color: string = COLORS.cobalt) {
+  const h = w * 0.72
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(x, y, w, h)
+  ctx.fillStyle = color
+  ctx.fillRect(x, y, w, h * 0.2)
+  ctx.fillStyle = COLORS.ink
+  for (const [cx, cy] of [[0.06, 0.1], [0.94, 0.1], [0.06, 0.92], [0.94, 0.92]]) {
+    ctx.beginPath()
+    ctx.arc(x + w * cx, y + h * cy, w * 0.016, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  text(ctx, number, x + w / 2, y + h * 0.72, { size: h * 0.58, align: 'center', maxWidth: w * 0.8 })
+  text(ctx, name.toUpperCase(), x + w / 2, y + h * 0.92, { size: h * 0.15, weight: 600, align: 'center', maxWidth: w * 0.76 })
+}

@@ -1,0 +1,160 @@
+import { expect, test } from 'vitest'
+import { encodePolyline, fakeActivity as fake, fakeAthletes } from '@/lib/fixtures/athletes'
+import { formatPlace, langFor, messages } from '@/lib/i18n'
+import { cleanActivities, type StravaActivity } from '@/lib/strava/clean'
+import type { Member } from './awards'
+import { activeDates, buildRecap, longestStreak } from './individual'
+import { buildPartyRecap, forSharing } from './party'
+import { NOWHERE, decodePolyline, findTrips, km, trimRoute, type Point } from './places'
+import { placeName } from './placeName'
+
+const NOW = new Date('2026-12-29T12:00:00Z')
+const at = (date: string, over: Partial<StravaActivity> = {}) =>
+  fake({ id: Math.round(Date.parse(`${date}:00Z`) / 1000), start_date_local: `${date}:00Z`, ...over })
+const clean = (raw: StravaActivity[]) => cleanActivities(raw, 2026)
+const member = (name: string, raw: StravaActivity[], bib = 1): Member => ({ id: name, name, bib, activities: clean(raw) })
+const party = (...members: Member[]) => buildPartyRecap(members, 2026, NOW, () => NOWHERE)
+const days = (count: number, from: string, over: Partial<StravaActivity> = {}) =>
+  Array.from({ length: count }, (_, i) => at(new Date(Date.parse(`${from}T08:00Z`) + i * 86400_000).toISOString().slice(0, 16), over))
+const demo = fakeAthletes(2026).map((a, i) => member(a.name, a.activities, i + 1))
+
+const PORTO: [number, number] = [41.15, -8.62]
+const TOKYO: [number, number] = [35.68, 139.76]
+
+test('streaks cross months and clock changes, and count each day once', () => {
+  expect(longestStreak(['2026-02-27', '2026-02-28', '2026-03-01', '2026-03-28', '2026-03-29'])).toEqual({ days: 3, from: '2026-02-27', to: '2026-03-01' })
+  expect(longestStreak([])).toBeNull()
+  expect(activeDates(clean([at('2026-05-01T07:00'), at('2026-05-01T19:00')]))).toEqual(['2026-05-01'])
+})
+
+test('individual recap adds up and never highlights private activities', () => {
+  const recap = buildRecap('Ana', clean([
+    at('2026-05-04T07:00', { name: 'Visible', kudos_count: 2 }),
+    at('2026-05-05T07:00', { name: 'Hidden', private: true, moving_time: 20_000, elapsed_time: 20_000, kudos_count: 50 }),
+  ]), 2026, NOW, placeName)
+  expect(recap.totals).toEqual({ count: 2, moving: 23_600, distance: 20_000, climb: 200 })
+  expect(recap.longest?.name).toBe('Visible')
+  expect(recap.kudos?.name).toBe('Visible')
+  expect(JSON.stringify(recap)).not.toContain('Hidden')
+  expect(recap.weekdays).toEqual([1, 1, 0, 0, 0, 0, 0])
+  expect(recap.days.reduce((a, b) => a + b)).toBe(23_600)
+  expect(recap.soFar).toBe(true)
+})
+
+test('an empty year still produces a recap', () => {
+  const recap = buildRecap('Ana', [], 2026, new Date('2027-01-05'), placeName)
+  expect(recap).toMatchObject({ activeDays: 0, streak: null, longest: null, trips: [], soFar: false })
+})
+
+test('polylines decode, and trimming hides both ends and any pass by the start', () => {
+  expect(decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@')).toEqual([[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]])
+  const line = Array.from({ length: 21 }, (_, i): Point => [41 + i * 0.001, -8])
+  const there = [...line, ...line.toReversed(), ...line]
+  for (const p of trimRoute(there)) {
+    expect(km(p, there[0]) * 1000).toBeGreaterThanOrEqual(200)
+    expect(km(p, there.at(-1)!) * 1000).toBeGreaterThanOrEqual(200)
+  }
+  expect(trimRoute(line.slice(0, 3))).toEqual([])
+})
+
+test('only far-away places become trips', () => {
+  const second: [number, number] = [38.72, -9.14] // Lisbon, 270 km away, but visited often
+  const route = encodePolyline(Array.from({ length: 20 }, (_, i): [number, number] => [TOKYO[0] + i * 0.002, TOKYO[1]]))
+  const trips = findTrips(clean([
+    ...days(20, '2026-01-01', { start_latlng: PORTO }),
+    ...days(6, '2026-03-01', { start_latlng: second }),
+    ...days(3, '2026-06-01', { start_latlng: TOKYO, map: { summary_polyline: route } }),
+    ...days(1, '2026-07-01', { start_latlng: [41.55, -8.42] }), // 50 km from home
+  ]), placeName)
+  expect(trips).toHaveLength(1)
+  expect(trips[0]).toMatchObject({ place: { town: { en: 'Tokyo', pt: 'Tóquio' }, country: 'JP' }, count: 3, from: '2026-06-01', to: '2026-06-03' })
+  expect(trips[0].route.length).toBeGreaterThan(5)
+})
+
+test('no recap contains a usual place', () => {
+  const homes = [PORTO, [38.72, -9.14], [40.21, -8.43], [41.55, -8.42]] as Point[]
+  const recap = buildPartyRecap(demo, 2026, NOW, placeName)
+  expect(recap.trips.length).toBeGreaterThan(3)
+  for (const t of recap.trips) for (const p of [t.at, ...t.route]) for (const h of homes) expect(km(p, h)).toBeGreaterThan(90)
+})
+
+test('leaderboards share ranks on ties and show what was manual', () => {
+  const recap = party(
+    member('A', days(2, '2026-01-01')),
+    member('B', [at('2026-01-01T08:00'), at('2026-01-02T08:00', { manual: true })]),
+    member('C', days(1, '2026-01-01')),
+  )
+  expect(recap.boards[0].rows.map((r) => [r.member, r.rank, r.manual])).toEqual([['A', 1, 0], ['B', 1, 0.5], ['C', 3, 0]])
+})
+
+test('sport boards need two people, and indoor cycling is ranked by time', () => {
+  const recap = party(
+    member('A', [at('2026-01-01T08:00', { sport_type: 'VirtualRide' }), at('2026-01-02T08:00', { sport_type: 'Swim' })]),
+    member('B', [at('2026-01-01T08:00', { sport_type: 'VirtualRide', moving_time: 7200, distance: 1 })]),
+  )
+  expect(recap.sportBoards.map((b) => [b.sport, b.unit, b.rows[0].member])).toEqual([['indoorRide', 'time', 'B']])
+  expect(recap.totals.distance).toBe(10_000) // the swim only
+})
+
+test('best duo needs the same time and place', () => {
+  const here = { start_latlng: PORTO }
+  const recap = party(
+    member('A', days(4, '2026-01-01', here)),
+    member('B', [...days(2, '2026-01-01', { start_latlng: [41.152, -8.62] }), ...days(2, '2026-01-03', { start_latlng: [41.2, -8.62] })]),
+    member('C', days(4, '2026-01-01', { ...here, private: true })),
+  )
+  expect(recap.duo).toEqual({ members: ['A', 'B'], count: 2 })
+})
+
+test('contribution shares add up to 100%', () => {
+  const recap = party(...demo)
+  expect(recap.contributions).toHaveLength(5)
+  for (const c of recap.contributions) expect(c.parts.reduce((s, p) => s + p.share, 0)).toBeCloseTo(1)
+})
+
+test('everyone gets a kind award, even with an empty year', () => {
+  const recap = party(...demo, member('Zero', []))
+  for (const m of recap.members) expect(recap.awards.some((a) => a.member === m.id && a.tone === 'kind')).toBe(true)
+  expect(recap.awards).toContainEqual(expect.objectContaining({ member: 'Zero', id: 'sofaSpecialist', value: 0, tone: 'tease' }))
+})
+
+test('private activities never decide awards about when someone trains', () => {
+  const recap = party(member('A', days(9, '2026-01-01', { private: true, start_date_local: '2026-01-01T05:00:00Z' })), member('B', days(2, '2026-01-01')))
+  expect(recap.awards.map((a) => a.id)).not.toContain('earlyBird')
+})
+
+test('shared videos show the top 3 and no teasing', () => {
+  const recap = party(...demo, member('Zero', []))
+  expect(recap.awards.some((a) => a.tone === 'tease')).toBe(true)
+  const shared = forSharing(recap)
+  expect(shared.awards.every((a) => a.tone === 'kind')).toBe(true)
+  for (const b of [...shared.boards, ...shared.sportBoards]) {
+    expect(b.rows.length).toBeLessThanOrEqual(3)
+    expect(b.rows.every((r) => r.rank <= 3)).toBe(true)
+  }
+})
+
+test('places get the name people would use', () => {
+  const names = (at: Point) => (['en', 'pt'] as const).map((lang) => formatPlace(placeName(at), lang))
+  expect(names([35.67, 139.77])).toEqual(['Tokyo, Japan', 'Tóquio, Japão'])
+  expect(names([38.71, -9.14])).toEqual(['Lisbon, Portugal', 'Lisboa, Portugal'])
+  expect(names([45.92, 6.87])[1]).toMatch(/^Chamonix.*, França$/)
+  expect(names([-48, -125])).toEqual(['Off the grid', 'Fora do mapa'])
+})
+
+test('Portuguese in Portugal, English everywhere else', () => {
+  expect(['PT', 'BR', 'GB', null].map(langFor)).toEqual(['pt', 'en', 'en', 'en'])
+})
+
+test('every award reads properly in both languages', () => {
+  const { awards } = party(...demo, member('Zero', []))
+  for (const award of awards) {
+    const [en, pt] = [messages.en, messages.pt].map((m) => [m.awards[award.id][0], m.awards[award.id][1](award)])
+    for (const text of [...en, ...pt]) expect(text).not.toMatch(/undefined|NaN|^$/)
+    expect(pt[1]).not.toBe(en[1])
+  }
+  const day = { value: 1 }
+  expect(messages.en.awards.sofaSpecialist[1](day)).toBe('Only 1 active day all year')
+  expect(messages.pt.awards.sofaSpecialist[1](day)).toBe('Só 1 dia ativo no ano inteiro')
+  expect(messages.pt.awards.longHauler[1]({ value: 9000 })).toBe('2,5 horas de uma só vez')
+})

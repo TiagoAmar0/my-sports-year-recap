@@ -1,0 +1,10 @@
+import { defineConfig } from '@playwright/test'
+
+export default defineConfig({
+  testDir: 'e2e',
+  fullyParallel: true,
+  timeout: 60_000,
+  // Real Chrome: Playwright's bundled Chromium has no H.264 encoder.
+  use: { baseURL: 'http://localhost:3100', channel: 'chrome', viewport: { width: 390, height: 844 }, hasTouch: true },
+  webServer: { command: 'npx next start -p 3100', url: 'http://localhost:3100/demo', reuseExistingServer: true },
+})

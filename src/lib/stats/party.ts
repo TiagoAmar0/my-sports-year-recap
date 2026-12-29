@@ -1,0 +1,111 @@
+import { BY_DISTANCE, overlapSeconds, type Activity, type Sport } from '@/lib/strava/clean'
+import { giveAwards, type Award, type Member } from './awards'
+import { activeDates, isSoFar, longestStreak, total, type Totals } from './individual'
+import { findTrips, km, type PlaceName, type Trip } from './places'
+
+export type Unit = 'time' | 'distance' | 'climb' | 'days' | 'count'
+export type Row = { member: string; value: number; rank: number; /** Share typed in by hand, 0 to 1. */ manual: number }
+export type Board = { unit: Unit; rows: Row[] }
+export type BoardId = Exclude<Unit, 'distance'> | 'streak'
+export type Contribution = { unit: Unit; total: number; parts: { member: string; value: number; share: number }[] }
+export type PartyRecap = {
+  year: number
+  soFar: boolean
+  members: { id: string; name: string; bib: number }[]
+  boards: (Board & { id: BoardId })[]
+  sportBoards: (Board & { sport: Sport })[]
+  awards: Award[]
+  duo: { members: [string, string]; count: number } | null
+  trips: (Trip & { member: string })[]
+  totals: Totals & { /** Days on which at least one person was active. */ days: number }
+  contributions: Contribution[]
+}
+
+type Measure = (activities: Activity[]) => number
+
+const measures = {
+  time: (list) => total(list).moving,
+  distance: (list) => total(list).distance,
+  climb: (list) => total(list).climb,
+  days: (list) => activeDates(list).length,
+  count: (list) => list.length,
+} satisfies Record<Unit, Measure>
+
+function rank(members: Member[], measure: Measure, pick: (a: Activity) => boolean = () => true): Row[] {
+  const rows = members
+    .map((m) => {
+      const list = m.activities.filter(pick)
+      const value = measure(list)
+      const recorded = measure(list.filter((a) => !a.manual))
+      return { member: m.id, value, manual: value > 0 ? 1 - recorded / value : 0 }
+    })
+    .sort((a, b) => b.value - a.value)
+  // Equal results share a rank: 1, 2, 2, 4.
+  return rows.map((row) => ({ ...row, rank: 1 + rows.findIndex((r) => r.value === row.value) }))
+}
+
+function bestDuo(members: Member[]): PartyRecap['duo'] {
+  let best: PartyRecap['duo'] = null
+  members.forEach((a, i) => {
+    for (const b of members.slice(i + 1)) {
+      // Private and virtual activities have no location, so they can't match.
+      const count = a.activities.filter((x) => x.at && b.activities.some((y) => y.at && overlapSeconds(x, y) > 0 && km(x.at!, y.at) <= 0.5)).length
+      if (count > (best?.count ?? 0)) best = { members: [a.id, b.id], count }
+    }
+  })
+  return best
+}
+
+export function buildPartyRecap(members: Member[], year: number, now: Date, placeName: PlaceName): PartyRecap {
+  const everyone = members.flatMap((m) => m.activities)
+  const board = (id: BoardId, unit: Unit, measure: Measure) => ({ id, unit, rows: rank(members, measure) })
+
+  const sports = [...new Set(everyone.map((a) => a.sport))].filter((s) => s !== 'other')
+  const sportBoards = sports
+    .map((sport) => {
+      const unit: Unit = BY_DISTANCE.has(sport) ? 'distance' : 'time'
+      const rows = rank(members, measures[unit], (a) => a.sport === sport).filter((r) => r.value > 0)
+      return { sport, unit, rows }
+    })
+    .filter((b) => b.rows.length >= 2)
+    .sort((a, b) => b.rows.length - a.rows.length)
+
+  const contribution = (unit: Unit): Contribution => {
+    const values = members.map((m) => ({ member: m.id, value: measures[unit](m.activities) }))
+    const sum = values.reduce((s, v) => s + v.value, 0)
+    return { unit, total: sum, parts: values.map((v) => ({ ...v, share: sum ? v.value / sum : 0 })) }
+  }
+
+  return {
+    year,
+    soFar: isSoFar(year, now),
+    members: members.map(({ id, name, bib }) => ({ id, name, bib })),
+    boards: [
+      board('time', 'time', measures.time),
+      board('days', 'days', measures.days),
+      board('climb', 'climb', measures.climb),
+      board('streak', 'days', (list) => longestStreak(activeDates(list))?.days ?? 0),
+      board('count', 'count', measures.count),
+    ],
+    sportBoards,
+    awards: giveAwards(members),
+    duo: bestDuo(members),
+    trips: members
+      .flatMap((m) => findTrips(m.activities, placeName).map((t) => ({ ...t, member: m.id })))
+      .sort((a, b) => b.away - a.away)
+      .slice(0, 6),
+    totals: { ...total(everyone), days: activeDates(everyone).length },
+    contributions: (['time', 'distance', 'climb', 'days', 'count'] as const).map(contribution).filter((c) => c.total > 0),
+  }
+}
+
+/** What may appear in a video anyone can post: top 3 only, and no teasing. */
+export function forSharing(recap: PartyRecap): PartyRecap {
+  const top = <T extends Board>(b: T): T => ({ ...b, rows: b.rows.filter((r) => r.rank <= 3 && r.value > 0).slice(0, 3) })
+  return {
+    ...recap,
+    boards: recap.boards.map(top),
+    sportBoards: recap.sportBoards.map(top),
+    awards: recap.awards.filter((a) => a.tone === 'kind'),
+  }
+}
