@@ -1,4 +1,5 @@
 import { button } from '@/components/button'
+import { BeforeConnecting, ConnectButton } from '@/components/Connect'
 import { Credits } from '@/components/Credits'
 import { APP_NAME, RECAP_YEAR } from '@/lib/config'
 import { messages } from '@/lib/i18n'
@@ -7,7 +8,7 @@ import { currentUser } from '@/lib/server/users'
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ invite?: string; notice?: string }> }) {
   const { invite, notice } = await searchParams
-  const { home: m, slides, notices } = messages[await requestLang()]
+  const { home: m, slides, notices, party } = messages[await requestLang()]
   const message = notice && Object.hasOwn(notices, notice) ? notices[notice as keyof typeof notices] : null
   const user = await currentUser()
   return (
@@ -28,21 +29,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
           {user ? (
             <a href="/recap" className={`${button} flex items-center justify-center bg-ink text-paper`}>{m.open}</a>
           ) : (
-            <a href={`/api/auth/strava${invite ? `?${new URLSearchParams({ invite })}` : ''}`}>
-              {/* Strava's own button file, at the size it asks for. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/connect-with-strava.svg" alt="Connect with Strava" width={237} height={48} />
-            </a>
+            <ConnectButton invite={invite} />
           )}
+          {user && <a href="/party" className={`${button} flex items-center justify-center border-2 border-ink`}>{party.open}</a>}
           <a href="/demo" className="inline-flex min-h-11 items-center text-lg font-semibold underline">{m.demo}</a>
         </div>
-        <section className="space-y-3">
-          <h2 className="font-display text-3xl font-black uppercase">{m.before}</h2>
-          <ul className="space-y-3 text-lg">
-            {m.points.map((point) => <li key={point} className="border-t-2 border-ink pt-3">{point}</li>)}
-          </ul>
-          <p><a className="inline-flex min-h-11 items-center font-semibold underline" href="/privacy">{m.privacy}</a></p>
-        </section>
+        <BeforeConnecting m={m} />
         <Credits />
       </div>
     </main>

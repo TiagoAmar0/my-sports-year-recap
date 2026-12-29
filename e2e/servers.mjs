@@ -3,10 +3,20 @@ import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { setTimeout } from 'node:timers/promises'
 import { fakeAthletes, fakeDetail } from '../src/lib/fixtures/athletes.ts'
 
 const db = await PGlite.create()
 for (const file of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'))
+// The socket server lets another connection in between the steps of one query, which a real Postgres never does.
+// It does wait for transactions, so an unfinished query counts as one: P, B, D, E, C and H are steps, and S ends it.
+let halfway = false
+const [run, inTransaction] = [db.execProtocolRawStream.bind(db), db.isInTransaction.bind(db)]
+db.execProtocolRawStream = (message, options) => {
+  halfway = 'PBDECH'.includes(String.fromCharCode(message[0])) && message.at(-5) !== 'S'.charCodeAt(0)
+  return run(message, options)
+}
+db.isInTransaction = () => halfway || inTransaction()
 await new PGLiteSocketServer({ db, port: 3102, host: 'localhost', maxConnections: 20 }).start()
 
 const athletes = fakeAthletes(2026).map((a, i) => ({ ...a, id: 101 + i }))
@@ -35,7 +45,10 @@ createServer(async (request, response) => {
   const key = `${request.method} ${url.pathname}`
 
   // For the tests themselves
-  if (key === 'POST /test/sql') return send(200, (await db.query(raw)).rows)
+  if (key === 'POST /test/sql') {
+    while (db.isInTransaction()) await setTimeout(1)
+    return send(200, (await db.query(raw)).rows)
+  }
   if (key === 'GET /test/log') return send(200, log)
   if (key === 'GET /test/subscriptions') return send(200, subscriptions)
   if (key === 'POST /test/down') return send(200, { down: (down = Number(raw)) })

@@ -199,10 +199,10 @@ test('only routes far from home are stored', () => {
 test('races count however Strava marks them, but never private ones', () => {
   const recap = buildRecap('Ana', clean([
     at('2026-03-01T09:00', { name: 'Run race', workout_type: 1 }), at('2026-03-02T09:00', { name: 'Ride race', sport_type: 'Ride', workout_type: 11 }),
-    at('2026-03-03T09:00', { name: 'Tagged', tags: ['Competition'] }), at('2026-03-04T09:00', { name: 'Long run', workout_type: 2 }),
+    at('2026-03-03T09:00', { name: 'Tagged', tags: ['Competition'] }), at('2026-03-06T09:00', { name: 'New tag', sport_type: 'Swim', tags: ['Race'] }), at('2026-03-04T09:00', { name: 'Long run', workout_type: 2 }),
     at('2026-03-05T09:00', { name: 'Hidden', workout_type: 1, private: true, pr_count: 9, elev_high: 3000 }),
   ]), 2026, NOW, placeName)
-  expect(recap.races.map((r) => r.name)).toEqual(['Run race', 'Ride race', 'Tagged'])
+  expect(recap.races.map((r) => r.name)).toEqual(['Run race', 'Ride race', 'Tagged', 'New tag'])
   expect([recap.prs, recap.extremes.high]).toEqual([0, null])
 })
 

@@ -58,3 +58,11 @@ test('the same workout on two devices counts once, keeping the longer', () => {
   )
   expect(list.map((a) => a.id)).toEqual([2, 3, 4])
 })
+
+test('of two recordings of a race, the one marked as a race stays', () => {
+  const [a, ...rest] = clean(
+    { start_date_local: '2026-03-01T08:00:00Z', elapsed_time: 3600, name: 'Watch' },
+    { start_date_local: '2026-03-01T08:01:00Z', elapsed_time: 3500, name: 'City 10k', workout_type: 1 },
+  )
+  expect([a.name, a.race, rest]).toEqual(['City 10k', true, []])
+})

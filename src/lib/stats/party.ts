@@ -106,7 +106,7 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
     awards: giveAwards(members),
     duo: bestDuo(members),
     trips: members
-      .flatMap((m) => findTrips(m.activities, placeName).map((t) => ({ ...t, member: m.id })))
+      .flatMap((m) => findTrips(m.activities, placeName).map((t) => ({ ...t, route: [], member: m.id }))) // the team sees places, never routes
       .sort((a, b) => b.away - a.away)
       .slice(0, 8),
     contributions: (['time', 'distance', 'climb', 'days', 'count'] as const).map(contribution).filter((c) => c.total > 0),

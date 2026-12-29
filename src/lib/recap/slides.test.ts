@@ -63,3 +63,15 @@ test('miles and feet reach every number', () => {
   expect(alts).toMatch(/\d mi/)
   expect(alts.replace(/\b(10|50) km:/g, '')).not.toMatch(/\d (km|m)\b/) // "10 km" is the name of an event
 })
+
+test('every race is listed, however many there are', () => {
+  const races = Array.from({ length: 17 }, (_, i) => ({ ...solo.races[0], name: `Race no. ${i + 1}.` }))
+  const slides = individualSlides({ ...solo, races }, 'en', 'km').filter((s) => s.id.startsWith('races'))
+  expect(slides.map((s) => s.alt.match(/Race no\. \d+\./g)!.length)).toEqual([7, 7, 3])
+  expect(new Set(slides.flatMap((s) => s.alt.match(/Race no\. \d+\./g)!)).size).toBe(17)
+})
+
+test('each best time says which activity it came from', () => {
+  const { alt } = individualSlides(solo, 'en', 'km').find((s) => s.id === 'bests')!
+  for (const b of solo.bests) expect(alt).toContain(b.name)
+})

@@ -23,8 +23,9 @@ export async function GET(request: NextRequest) {
   try {
     const { athlete, ...tokens } = await exchangeCode(code)
     const sql = db()
+    const [party] = await sql`select code, started from parties where code = ${invite}`
     const [{ welcome }] = await sql`
-      select ${same(invite, inviteCode())} or exists (select from users where id = ${athlete.id}) or not exists (select from users) as welcome`
+      select ${same(invite, inviteCode()) || party?.started === false} or exists (select from users where id = ${athlete.id}) or not exists (select from users) as welcome`
     const canRead = /activity:read/.test(params.get('scope') ?? '')
     if (!welcome || !canRead) {
       await revoke(tokens.refresh_token)
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest) {
         token_expires_at = excluded.token_expires_at, last_seen_at = now()`
     // They may have changed what we can see.
     await sql`delete from imports where user_id = ${athlete.id}`
-    const response = go('/recap')
+    const response = go(party ? `/party/${party.code}` : '/recap')
     response.cookies.set('session', sessionToken(String(athlete.id)), { httpOnly: true, secure: true, sameSite: 'lax', maxAge: sessionMaxAge, path: '/' })
     return response
   } catch (error) {

@@ -15,11 +15,11 @@ It is for a group of friends (10 people at most), not a public launch. The proje
 |---|---|
 | 10 connected athletes without a review | Party maximum is 10, including you. Login needs an invite or party link, so strangers can't use up slots |
 | Unclear whether one user's data can be shown to others (Policy 2.3 against 6.1 and 5.13) | Explicit consent before joining a party, and leaving removes your data. **Some risk remains: Strava could object and revoke access** |
-| Data cached for 7 days at most | Imported activities are deleted within 2 days and fetched again when the recap is opened. Party recaps are deleted after 6 days. The party, members and consent stay, and the recap is rebuilt from Strava when a member next opens it |
+| Data cached for 7 days at most | Imported activities are deleted within 2 days and fetched again when the recap is opened. A team recap is deleted as soon as any copy behind it is deleted or replaced (D28). The party, members and consent stay, and the recap is rebuilt from Strava when a member next opens it |
 | Deletions reflected within 48 hours | Strava webhook triggers a re-import or deletion |
 | No use of Strava data with AI | Recap text comes from templates. Development uses made-up data, never real Strava responses |
 | Branding | Strava's own "Connect with Strava" button and "Powered by Strava" logo files, unchanged and never animated, less prominent than the app name. On every slide, so also in every video. No "Strava" in the app name, no imitation of its look |
-| Garmin credit (Policy 4.4) | When a Garmin device recorded any activity, every slide says "Garmin [model]", or "Includes data from…" when it is one of several sources |
+| Garmin credit (Policy 4.4) | When a Garmin device recorded any activity, every slide has a small footer (D30) saying "Garmin [model]", or "Includes data from…" when it is one of several sources |
 | Consent and contact (Policy 2.1, 2.4, 7.3) | The landing page lists what is read, how long it is kept and how to delete it before connecting. There is a privacy page with a contact, a "View on Strava" link, and a written confirmation after deletion |
 
 ### What you need to do
@@ -152,7 +152,7 @@ Strava API → normalise → imports (2 days) → stats functions → recap JSON
 | Login loses its cookie in an in-app browser | "Open in Safari or Chrome" screen that keeps the party code |
 | Strava is down or rate limited | Import shows as failed with a retry, and the host can start without that person |
 | No activities that year | Friendly empty recap. In a party they still get an award |
-| Party opened after 6 days | "Refreshing everyone's year" screen, then the rebuilt recap. The party keeps its original year even after `RECAP_YEAR` changes |
+| Party opened after its recap was deleted | "Lining everyone up" screen, then the rebuilt recap. The party keeps its original year even after `RECAP_YEAR` changes |
 | A member revoked access before a refresh | Recap is rebuilt without them, with a short notice |
 | Phone locks during export | Keeps the screen awake, and restarts if interrupted |
 
@@ -217,3 +217,8 @@ Native app, public launch, synchronised playback, overall winner, music, profile
 | D24 | Places map | Starts with the world, zooms to where most places are, names on the pins, thin borders; places outside the view become arrows at the edge. Slides for the 3 furthest trips | A single far trip would otherwise stop the zoom | User request | 2026-12-29 |
 | D25 | Fun slides | Comparisons, extremes and a type of athlete. No heart rate or calories | Heart rate is health data and calories cost one request per activity | Interview | 2026-12-29 |
 | D26 | Team | A leaderboard per running distance when 2 or more people have a time, and an award for most races | User request | Interview | 2026-12-29 |
+| D27 | Finding races | Race marker or a `Race` or `Competition` tag. All of them are listed, 7 per slide. Of two recordings of the same race, the marked one is kept. "Only you" races stay hidden (D12) | User reported missing races: the list stopped at 6 and dropped marked duplicates | User request | 2026-12-29 |
+| D28 | Life of a team recap | Deleted by the database whenever a member leaves or their copy is deleted or replaced, then rebuilt on the next visit. Replaces the 6 days in D13 | No path can forget to do it, and it never outlives the data behind it | Implementation | 2026-12-29 |
+| D29 | What the team receives | Bib numbers, names and results. No Strava ids, routes or activity titles. The host is whoever joined first. An open team's code also works as an invite to the app | Every member's phone receives the whole recap | Implementation | 2026-12-29 |
+| D30 | Garmin credit | Small text in a footer under the content | User request; Garmin allows a header or footer for combined data and asks that it is visible in every image, but not hidden in a footnote | User request | 2026-12-29 |
+| D31 | Best times | Each one shows the name of the activity it comes from, in the individual recap only | User request; titles aren't shared with the team (D29) | User request | 2026-12-29 |

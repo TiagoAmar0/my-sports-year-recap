@@ -261,7 +261,7 @@ export function individualSlides(recap: Recap, lang: Lang, units: Units): Slide[
     slides.push({
       id: 'bests',
       title: s.bests,
-      alt: `${s.bests}. ${[...bests.map((b) => `${m.distances[b.distance]}: ${clock(b)}${b.pr ? ` (${s.personal})` : ''}`), ...(prs ? [s.segments(prs)] : [])].join('. ')}.`,
+      alt: `${s.bests}. ${[...bests.map((b) => `${m.distances[b.distance]}: ${clock(b)}${b.pr ? ` (${s.personal})` : ''}, ${b.name}`), ...(prs ? [s.segments(prs)] : [])].join('. ')}.`,
       details: bests.map((b, i): Detail => ({ x: MARGIN, y: 390 + i * step, w: WIDTH, h: step - 10, pick: i, text: when(b) })),
       draw(ctx, t, picked) {
         background(ctx, sun)
@@ -270,9 +270,10 @@ export function individualSlides(recap: Recap, lang: Lang, units: Units): Slide[
           const y = 390 + i * step
           const shown = ease(t, 0.1 + i * 0.2)
           rect(ctx, MARGIN, y, WIDTH * shown, 8, ink)
-          text(ctx, m.distances[b.distance].toUpperCase(), MARGIN, y + 80, { size: 68, weight: 600, color: picked === i ? cobalt : ink, maxWidth: 480 })
+          text(ctx, m.distances[b.distance].toUpperCase(), MARGIN, y + 70, { size: 62, weight: 600, color: picked === i ? cobalt : ink, maxWidth: 480 })
           ctx.globalAlpha = shown
-          text(ctx, clock(b), MARGIN - 6, y + step - 28, { size: Math.min(210, step - 85), color: picked === i ? cobalt : ink })
+          text(ctx, clock(b), MARGIN - 6, y + step - 74, { size: (step - 160) / 0.7, color: picked === i ? cobalt : ink })
+          text(ctx, b.name, MARGIN, y + step - 22, { size: 48, weight: 600 })
           ctx.globalAlpha = 1
           if (b.pr) {
             const w = textWidth(ctx, s.personal, 52) + 40
@@ -289,13 +290,15 @@ export function individualSlides(recap: Recap, lang: Lang, units: Units): Slide[
     })
   }
 
-  if (races.length) {
-    // The longest ones when they don't all fit, still in date order.
-    const listed = races.toSorted((a, b) => b.seconds - a.seconds).slice(0, 6).sort((a, b) => a.date.localeCompare(b.date))
+  const RACES_PER_SLIDE = 7
+  for (let from = 0; from < races.length; from += RACES_PER_SLIDE) {
+    const listed = races.slice(from, from + RACES_PER_SLIDE)
+    const page = from / RACES_PER_SLIDE + 1
+    const step = Math.min(144, 866 / listed.length)
     const facts = (r: (typeof races)[number]) => [formatDate(r.date, lang), r.distance > 0 ? value('distance', r.distance) : m.sports[r.sport]].join(', ')
     slides.push({
-      id: 'races',
-      title: s.races,
+      id: page > 1 ? `races-${page}` : 'races',
+      title: races.length > RACES_PER_SLIDE ? `${s.races} ${page}` : s.races,
       alt: `${s.races}: ${number(races.length)}. ${listed.map((r) => `${r.name}, ${facts(r)}, ${formatClock(r.seconds)}`).join('; ')}.`,
       draw(ctx, t) {
         background(ctx, pine)
@@ -304,13 +307,14 @@ export function individualSlides(recap: Recap, lang: Lang, units: Units): Slide[
         const after = MARGIN + ctx.measureText(number(races.length)).width + 30
         text(ctx, s.raceCount(races.length).toUpperCase(), after, 640, { size: 190, color: paper, maxWidth: W - MARGIN - after })
         listed.forEach((r, i) => {
-          const y = 690 + i * 144
+          const y = 690 + i * step
+          const h = step - 14
           const x = MARGIN + (1 - ease(t, 0.2 + i * 0.12, 0.6)) * W
-          rect(ctx, x, y, WIDTH, 128, '#fff')
-          rect(ctx, x, y, 14, 128, sun)
-          text(ctx, r.name, x + 40, y + 62, { size: 62, maxWidth: 590 })
-          text(ctx, facts(r), x + 40, y + 110, { size: 44, weight: 600, maxWidth: 590 })
-          text(ctx, formatClock(r.seconds), x + WIDTH - 25, y + 88, { size: 80, align: 'right', maxWidth: 240 })
+          rect(ctx, x, y, WIDTH, h, '#fff')
+          rect(ctx, x, y, 14, h, sun)
+          text(ctx, r.name, x + 40, y + h * 0.48, { size: h * 0.48, maxWidth: 590 })
+          text(ctx, facts(r), x + 40, y + h * 0.87, { size: h * 0.34, weight: 600, maxWidth: 590 })
+          text(ctx, formatClock(r.seconds), x + WIDTH - 25, y + h * 0.7, { size: h * 0.62, align: 'right', maxWidth: 240 })
         })
       },
     })

@@ -99,7 +99,7 @@ function normalise(a: StravaActivity): Activity {
     at: !hidden && a.start_latlng?.length === 2 ? a.start_latlng : null,
     polyline: hidden ? null : a.map?.summary_polyline || null,
     garmin: a.device_name?.startsWith('Garmin') ? a.device_name : null,
-    race: !a.private && (a.workout_type === 1 || a.workout_type === 11 || !!a.tags?.includes('Competition')),
+    race: !a.private && (a.workout_type === 1 || a.workout_type === 11 || !!a.tags?.some((t) => /^(race|competition)$/i.test(t))),
     prs: a.private ? 0 : (a.pr_count ?? 0),
     high: hidden ? null : (a.elev_high ?? null),
   }
@@ -108,11 +108,11 @@ function normalise(a: StravaActivity): Activity {
 export const overlapSeconds = (a: Activity, b: Activity) =>
   Math.min(a.startUtc + a.elapsed, b.startUtc + b.elapsed) - Math.max(a.startUtc, b.startUtc)
 
-/** Same workout from two devices: keep the longer when they overlap by 80% of the longer one. */
+/** Same workout from two devices, overlapping by 80% of the longer one: keep the one marked as a race, or else the longer. */
 function dropDuplicates(activities: Activity[]) {
   const kept: Activity[] = []
-  for (const a of activities.toSorted((x, y) => y.elapsed - x.elapsed)) {
-    if (!kept.some((k) => k.elapsed > 0 && overlapSeconds(a, k) >= 0.8 * k.elapsed)) kept.push(a)
+  for (const a of activities.toSorted((x, y) => Number(y.race) - Number(x.race) || y.elapsed - x.elapsed)) {
+    if (!kept.some((k) => k.elapsed > 0 && overlapSeconds(a, k) >= 0.8 * Math.max(a.elapsed, k.elapsed))) kept.push(a)
   }
   return kept.sort((x, y) => x.startUtc - y.startUtc)
 }

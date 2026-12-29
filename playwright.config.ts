@@ -6,6 +6,8 @@ export default defineConfig({
   timeout: 60_000,
   // Real Chrome: Playwright's bundled Chromium has no H.264 encoder.
   use: { baseURL: 'http://localhost:3100', channel: 'chrome', viewport: { width: 390, height: 844 }, hasTouch: true },
+  // Both use the same database, and the team tests start from an empty one.
+  projects: [{ name: 'app', testIgnore: /party/ }, { name: 'party', testMatch: /party/, dependencies: ['app'] }],
   webServer: [
     { command: 'node --experimental-strip-types --disable-warning=ExperimentalWarning e2e/servers.mjs', url: 'http://localhost:3101/test/log', reuseExistingServer: false },
     {

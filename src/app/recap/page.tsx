@@ -43,7 +43,8 @@ export default async function RecapPage() {
 
   const account = (
     <>
-      <InviteButton code={inviteCode()} />
+      <a href="/party" className={`${button} flex items-center justify-center bg-cobalt text-white`}>{all.party.open}</a>
+      <InviteButton path={`/?invite=${inviteCode()}`} label={m.invite} text={m.inviteText} />
       <p><a className="inline-flex min-h-11 items-center font-semibold underline" href={`https://www.strava.com/athletes/${user.id}`}>View on Strava</a></p>
       <details>
         <summary className="min-h-11 cursor-pointer content-center font-semibold underline">{m.remove}</summary>

@@ -55,19 +55,24 @@ export async function loadLogo() {
 }
 
 /**
- * Adds the credits Strava and Garmin ask for, above the slide's title. Strava's rules: its logo never moves,
- * stays apart from our name and is never more prominent. Garmin's: visible in every image, next to the title.
+ * Adds the credits Strava and Garmin ask for. Strava's rules: its logo never moves, stays apart from our name
+ * and is never more prominent. Garmin's: readable in every image, and a footer is fine for combined data.
  */
 export const withCredits = (slide: Slide, garmin: string | null): Slide => ({
   ...slide,
   draw(ctx, t, picked) {
     slide.draw(ctx, t, picked)
-    const top = garmin ? 74 : 130
+    const top = 130
     rect(ctx, 0, top, W, 220 - top, COLORS.paper)
     text(ctx, APP_NAME.toUpperCase(), MARGIN, top + 66, { size: 64, maxWidth: 520 })
     if (logo) ctx.drawImage(logo, W - MARGIN - 330, top + 29, 330, (330 * logo.height) / logo.width)
     else text(ctx, 'Powered by Strava', W - MARGIN, top + 60, { size: 44, weight: 600, align: 'right' })
-    if (garmin) text(ctx, garmin, MARGIN, top + 124, { size: 46, weight: 600 })
+    if (garmin) {
+      // Right under the content: social apps cover what is lower.
+      const width = Math.min(W - 2 * MARGIN, textWidth(ctx, garmin, 32) + 24)
+      rect(ctx, MARGIN, BOTTOM + 14, width, 44, COLORS.paper)
+      text(ctx, garmin, MARGIN + 12, BOTTOM + 46, { size: 32, weight: 600, maxWidth: width - 24 })
+    }
   },
 })
 

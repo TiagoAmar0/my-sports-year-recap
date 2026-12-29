@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
   if (!same(request.headers.get('authorization') ?? '', `Bearer ${env('CRON_SECRET')}`)) return new Response(null, { status: 401 })
   const sql = db()
   const { count: imports } = await sql`delete from imports where fetched_at < now() - interval '20 hours'`
+  await sql`delete from parties p where not exists (select from party_members m where m.code = p.code)`
   await sql`delete from rate_limits where resets_at < now()`
   const unused = await sql`select id::text from users where last_seen_at < now() - interval '90 days'`
   for (const { id } of unused) await forget(id)
