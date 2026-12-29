@@ -20,7 +20,7 @@ test('exports a vertical H.264 MP4', async ({ page }, info) => {
   const track = (await input.getPrimaryVideoTrack())!
   expect(track.codec).toBe('avc')
   expect([track.displayWidth, track.displayHeight]).toEqual([1080, 1920])
-  expect(await input.computeDuration()).toBeCloseTo(32, 1)
+  expect(await input.computeDuration()).toBeCloseTo(36, 1)
 
   // A valid file can still be blank, so look at a frame from each slide.
   const pixels = await page.locator('video').evaluate(async (video: HTMLVideoElement) => {
@@ -52,7 +52,7 @@ test('can be cancelled, and offers images when video is unsupported', async ({ p
   await page.reload()
   await page.getByRole('button', { name: 'Go to video' }).click()
   await page.getByRole('button', { name: 'Make images' }).click()
-  await expect(page.getByRole('link', { name: /Save image/ })).toHaveCount(8)
+  await expect(page.getByRole('link', { name: /Save image/ })).toHaveCount(9)
 })
 
 test('starts again when the phone locks halfway', async ({ page }) => {

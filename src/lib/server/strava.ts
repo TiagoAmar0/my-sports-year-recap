@@ -1,3 +1,4 @@
+import type { StravaDetail } from '@/lib/strava/bests'
 import type { StravaActivity } from '@/lib/strava/clean'
 import { db } from './db'
 import { env } from './env'
@@ -58,6 +59,12 @@ const accessToken = (userId: string) =>
         token_expires_at = ${new Date(fresh.expires_at * 1000)} where id = ${userId}`
     return fresh.access_token
   })
+
+/** One activity's own page, the only place with best times. */
+export async function fetchDetails(userId: string) {
+  const headers = { Authorization: `Bearer ${await accessToken(userId)}` }
+  return async (id: number): Promise<StravaDetail> => (await call(`${API}/activities/${id}`, { headers })).json()
+}
 
 /** Everything that started in `year`, plus a day on each side, because Strava filters by UTC and we go by local date. */
 export async function fetchYear(userId: string, year: number) {

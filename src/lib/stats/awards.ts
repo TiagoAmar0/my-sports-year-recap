@@ -1,12 +1,12 @@
 import type { Activity, Sport } from '@/lib/strava/clean'
-import { activeDates, hour, sportTotals, total, weekday } from './individual'
+import { activeDates, hour, longestBreak, sportTotals, total, weekday } from './individual'
 import type { Unit } from './party'
 import { NOWHERE, findTrips } from './places'
 
 export type Member = { id: string; name: string; bib: number; activities: Activity[] }
 export type AwardId =
   | 'earlyBird' | 'nightOwl' | 'weekendWarrior' | 'lunchBreaker' | 'globetrotter' | 'soleSpecialist' | 'crowdFavourite' | 'allRounder'
-  | 'longHauler' | 'sofaSpecialist' | 'hibernator' | 'creativeAccountant' | 'teamEngine' | 'freshLegs'
+  | 'bibCollector' | 'longHauler' | 'sofaSpecialist' | 'hibernator' | 'creativeAccountant' | 'teamEngine' | 'freshLegs'
 /** Facts only: party members can use different languages, so the words live in i18n.ts. */
 export type AwardFacts = { value: number; sport?: Sport; unit?: Unit }
 export type Award = AwardFacts & { member: string; id: AwardId; tone: 'kind' | 'tease' }
@@ -17,12 +17,6 @@ type Definition = { id: AwardId; tone: Award['tone']; judge: (m: Member, all: Me
 const visible = (m: Member) => m.activities.filter((a) => !a.private)
 const atLeast = (min: number, value: number): Candidate => (value >= min ? { value } : null)
 const score = (c: NonNullable<Candidate>) => c.score ?? c.value
-
-/** Longest run of days off between two active days. */
-function longestBreak(m: Member) {
-  const dates = activeDates(m.activities).map((d) => Date.parse(d) / 86400_000)
-  return Math.max(0, ...dates.slice(1).map((d, i) => d - dates[i] - 1))
-}
 
 /** Longest time in a sport nobody else in the party did. */
 function soloSport(m: Member, all: Member[]) {
@@ -44,6 +38,7 @@ const DEFINITIONS: Definition[] = [
     const s = soloSport(m, all)
     return s ? { value: s.moving, sport: s.sport } : null
   } },
+  { id: 'bibCollector', tone: 'kind', judge: (m) => atLeast(2, m.activities.filter((a) => a.race).length) },
   { id: 'crowdFavourite', tone: 'kind', judge: (m) => atLeast(10, m.activities.reduce((sum, a) => sum + a.kudos, 0)) },
   { id: 'allRounder', tone: 'kind', judge: (m) => atLeast(4, sportTotals(visible(m)).filter((s) => s.sport !== 'other').length) },
   { id: 'longHauler', tone: 'kind', judge: (m) => atLeast(2 * 3600, Math.max(0, ...visible(m).map((a) => a.moving))) },
@@ -51,7 +46,7 @@ const DEFINITIONS: Definition[] = [
     const active = activeDates(m.activities).length
     return active <= 120 ? { value: active, score: -active } : null // above that there's nothing lazy about it
   } },
-  { id: 'hibernator', tone: 'tease', judge: (m) => atLeast(14, longestBreak(m)) },
+  { id: 'hibernator', tone: 'tease', judge: (m) => atLeast(14, longestBreak(m.activities)?.days ?? 0) },
   { id: 'creativeAccountant', tone: 'tease', judge: (m) => atLeast(5, m.activities.filter((a) => a.manual).length) },
 ]
 

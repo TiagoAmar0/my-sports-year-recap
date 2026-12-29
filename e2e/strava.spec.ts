@@ -41,9 +41,10 @@ test('the first person connects and sees their own year', async ({ page, request
   const [user] = await sql(request, `select access_token || refresh_token as secrets from users`)
   expect(user.secrets).not.toMatch(/access-|refresh-/)
   const [{ activities }] = await sql(request, `select activities from imports where user_id = ${MARTA}`)
+  expect(activities.flatMap((a: { bests?: { distance: string }[] }) => (a.bests ?? []).map((b) => b.distance))).toEqual(expect.arrayContaining(['10k', 'half', 'marathon', '50k']))
   const hidden = activities.filter((a: { private: boolean }) => a.private)
   expect(hidden.length).toBeGreaterThan(0)
-  for (const a of hidden) expect(a).toMatchObject({ name: null, at: null, polyline: null })
+  for (const a of hidden) expect(a).toMatchObject({ name: null, at: null, polyline: null, race: false, prs: 0, high: null })
   const routes = activities.filter((a: { polyline: string | null }) => a.polyline)
   expect(routes.length).toBeGreaterThan(0)
   for (const { at: [lat] } of routes) expect(Math.abs(lat - 41.15)).toBeGreaterThan(1) // none near home
@@ -109,6 +110,15 @@ test('when Strava has problems the page says so and offers another try', async (
   await request.post(`${FAKE}/test/down`, { data: '0', headers: { 'content-type': 'text/plain' } })
   await page.getByRole('link', { name: 'Try again' }).click()
   await playing(page, 'Marta')
+})
+
+test('the recap opens even when best times can’t be read', async ({ page, request }) => {
+  const details = (status: string) => request.post(`${FAKE}/test/details-down`, { data: status, headers: { 'content-type': 'text/plain' } })
+  await details('429')
+  await connect(page, 'Marta')
+  await playing(page, 'Marta')
+  expect(await sql(request, `select 1 from imports where user_id = ${MARTA} and activities::text like '%"bests"%'`)).toEqual([])
+  await details('0')
 })
 
 test('deleting removes everything and says so', async ({ page, request }) => {

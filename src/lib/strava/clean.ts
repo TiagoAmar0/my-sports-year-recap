@@ -1,3 +1,5 @@
+import type { Best } from './bests'
+
 /** The fields we use from Strava's activity list (GET /athlete/activities). */
 export type StravaActivity = {
   id: number
@@ -17,6 +19,12 @@ export type StravaActivity = {
   start_latlng: [number, number] | [] | null
   map?: { summary_polyline: string | null } | null
   device_name?: string | null
+  /** Undocumented: 1 is a running race and 11 a cycling race. */
+  workout_type?: number | null
+  tags?: string[] | null
+  /** Personal records on segments. */
+  pr_count?: number
+  elev_high?: number | null
 }
 
 const GROUPS = {
@@ -60,6 +68,13 @@ export type Activity = {
   polyline: string | null
   /** Only Garmin devices, because Garmin requires credit wherever its data shows up. */
   garmin: string | null
+  race: boolean
+  /** Personal records on segments. */
+  prs: number
+  /** Highest point, in metres. */
+  high: number | null
+  /** Only on runs we looked up, see bests.ts. */
+  bests?: Best[]
 }
 
 function normalise(a: StravaActivity): Activity {
@@ -84,6 +99,9 @@ function normalise(a: StravaActivity): Activity {
     at: !hidden && a.start_latlng?.length === 2 ? a.start_latlng : null,
     polyline: hidden ? null : a.map?.summary_polyline || null,
     garmin: a.device_name?.startsWith('Garmin') ? a.device_name : null,
+    race: !a.private && (a.workout_type === 1 || a.workout_type === 11 || !!a.tags?.includes('Competition')),
+    prs: a.private ? 0 : (a.pr_count ?? 0),
+    high: hidden ? null : (a.elev_high ?? null),
   }
 }
 

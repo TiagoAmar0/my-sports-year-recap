@@ -36,7 +36,7 @@ export function partySlides(recap: PartyRecap, lang: Lang, units: Units): Slide[
           text(ctx, manual(r), after, y + size, { size: 44, weight: 600, color: front })
           text(ctx, formatValue(unit, r.value, lang, units), W - MARGIN, y + size, { size: size * 0.9, weight: 600, color: front, align: 'right', maxWidth: 300 })
           ctx.globalAlpha = 1
-          rect(ctx, MARGIN, y + size + step * 0.12, Math.max(6, (r.value / rows[0].value) * WIDTH * shown), step * 0.14, r.rank === 1 ? accent : front, r.rank === 1 ? 1 : 0.4)
+          rect(ctx, MARGIN, y + size + step * 0.12, Math.max(6, (unit === 'clock' ? rows[0].value / r.value : r.value / rows[0].value) * WIDTH * shown), step * 0.14, r.rank === 1 ? accent : front, r.rank === 1 ? 1 : 0.4)
         })
       },
     }
@@ -67,6 +67,7 @@ export function partySlides(recap: PartyRecap, lang: Lang, units: Units): Slide[
   const looks: [string, string, string][] = [[sun, ink, cobalt], [pine, paper, sun], [berry, paper, sun], [sky, ink, cobalt], [ink, paper, sun], [pink, ink, cobalt]]
   recap.boards.forEach((b, i) => slides.push(leaderboard(`board-${b.id}`, b.id === 'streak' ? m.streak : m.units[b.id], b, looks[i % looks.length])))
   recap.sportBoards.forEach((b, i) => slides.push(leaderboard(`sport-${b.sport}`, m.sports[b.sport], b, looks[(i + recap.boards.length) % looks.length])))
+  recap.timeBoards.forEach((b, i) => slides.push(leaderboard(`time-${b.distance}`, s.best(m.distances[b.distance]), b, looks[(i + recap.boards.length + recap.sportBoards.length) % looks.length])))
 
   const PER_SLIDE = 4
   for (let from = 0; from < recap.awards.length; from += PER_SLIDE) {
@@ -116,7 +117,7 @@ export function partySlides(recap: PartyRecap, lang: Lang, units: Units): Slide[
     })
   }
 
-  if (recap.trips.length) slides.push(placesSlide(recap.trips.map((t) => ({ ...t, label: name(t.member) })), lang))
+  if (recap.trips.length) slides.push({ ...placesSlide(recap.trips.map((t) => ({ ...t, label: name(t.member) })), lang), highlight: true })
 
   // Ten people can't have ten tellable-apart colours, so bib numbers say who is who and colour marks the top contributor.
   const shared = recap.contributions.some((c) => c.parts.some((p) => p.member === null))

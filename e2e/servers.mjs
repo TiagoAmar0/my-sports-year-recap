@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { readFileSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { fakeAthletes } from '../src/lib/fixtures/athletes.ts'
+import { fakeAthletes, fakeDetail } from '../src/lib/fixtures/athletes.ts'
 
 const db = await PGlite.create()
 for (const file of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'))
@@ -15,6 +15,7 @@ const tokens = new Map() // token -> athlete id
 const log = []
 const subscriptions = []
 let down = 0
+let detailsDown = 0
 let serial = 0
 
 function issue(id, lifetime) {
@@ -38,6 +39,7 @@ createServer(async (request, response) => {
   if (key === 'GET /test/log') return send(200, log)
   if (key === 'GET /test/subscriptions') return send(200, subscriptions)
   if (key === 'POST /test/down') return send(200, { down: (down = Number(raw)) })
+  if (key === 'POST /test/details-down') return send(200, { detailsDown: (detailsDown = Number(raw)) })
   if (key === 'POST /test/revoke') {
     for (const [token, owner] of tokens) if (owner === Number(raw)) tokens.delete(token)
     return send(200, {})
@@ -80,6 +82,12 @@ createServer(async (request, response) => {
       return start < now && start / 1000 > after && start / 1000 < before
     })
     return send(200, list.slice((page - 1) * size, page * size))
+  }
+  if (url.pathname.startsWith('/api/v3/activities/')) {
+    if (detailsDown) return send(detailsDown, { message: 'Rate Limit Exceeded', errors: [] })
+    const owner = athletes.find((a) => a.id === tokens.get(request.headers.authorization?.replace('Bearer ', '')))
+    const activity = owner?.activities.find((a) => a.id === Number(url.pathname.split('/').at(-1)))
+    return activity ? send(200, fakeDetail(activity)) : send(404, {})
   }
   if (url.pathname.startsWith('/api/v3/push_subscriptions')) {
     if (!app(request.method === 'POST' ? body : url.searchParams)) return send(401, {})

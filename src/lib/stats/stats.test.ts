@@ -3,6 +3,7 @@ import { encodePolyline, fakeActivity as fake, fakeAthletes } from '@/lib/fixtur
 import { formatPlace, garminCredit, langFor, messages } from '@/lib/i18n'
 import { cleanActivities, type StravaActivity } from '@/lib/strava/clean'
 import type { Member } from './awards'
+import { PERSONAS, compare, persona } from './fun'
 import { activeDates, buildRecap, garminDevices, longestStreak } from './individual'
 import { buildPartyRecap, forSharing } from './party'
 import { NOWHERE, decodePolyline, dropHomeRoutes, findTrips, km, trimRoute, type Point } from './places'
@@ -193,4 +194,64 @@ test('only routes far from home are stored', () => {
   const trip = at('2026-06-01T08:00', { start_latlng: TOKYO, ...route })
   expect(dropHomeRoutes(clean([...home, trip])).filter((a) => a.polyline).map((a) => a.at)).toEqual([TOKYO])
   expect(dropHomeRoutes(clean([trip])).filter((a) => a.polyline)).toEqual([]) // can't tell home from away
+})
+
+test('races count however Strava marks them, but never private ones', () => {
+  const recap = buildRecap('Ana', clean([
+    at('2026-03-01T09:00', { name: 'Run race', workout_type: 1 }), at('2026-03-02T09:00', { name: 'Ride race', sport_type: 'Ride', workout_type: 11 }),
+    at('2026-03-03T09:00', { name: 'Tagged', tags: ['Competition'] }), at('2026-03-04T09:00', { name: 'Long run', workout_type: 2 }),
+    at('2026-03-05T09:00', { name: 'Hidden', workout_type: 1, private: true, pr_count: 9, elev_high: 3000 }),
+  ]), 2026, NOW, placeName)
+  expect(recap.races.map((r) => r.name)).toEqual(['Run race', 'Ride race', 'Tagged'])
+  expect([recap.prs, recap.extremes.high]).toEqual([0, null])
+})
+
+test('extremes skip hidden times and count the small hours as the night before', () => {
+  const { extremes } = buildRecap('Ana', clean([
+    at('2026-03-01T05:12'), at('2026-03-02T22:40'), at('2026-03-03T01:15', { name: 'Late' }), at('2026-03-10T08:00', { elev_high: 1993 }),
+    { ...at('2026-03-11T00:00'), start_date_local: '2026-03-11T00:00:01Z' },
+  ]), 2026, NOW, placeName)
+  expect(extremes.early?.time).toBe('05:12')
+  expect(extremes.late).toMatchObject({ time: '01:15', name: 'Late' })
+  expect(extremes.high?.metres).toBe(1993)
+  expect(extremes.rest).toEqual({ days: 6, from: '2026-03-04', to: '2026-03-09' })
+})
+
+test('comparisons are true', () => {
+  const year = (over: Partial<StravaActivity>) => compare(clean(days(10, '2026-01-01', over)))
+  expect(year({ distance: 28_000, total_elevation_gain: 884.9, moving_time: 5400, elapsed_time: 5400 })).toEqual({ everests: 1, reach: { en: 'Porto', pt: 'Porto' }, matches: 10 })
+  expect(year({ distance: 100, total_elevation_gain: 0, moving_time: 60 })).toEqual({ everests: null, reach: null, matches: null })
+  expect(year({ distance: 240_000 }).reach?.pt).toBe('Berlim')
+})
+
+test('every type of athlete can come up', () => {
+  const hour = (h: string, over: Partial<StravaActivity> = {}) => days(12, '2026-01-01').map((a) => ({ ...a, distance: 5500, total_elevation_gain: 0, start_date: a.start_date.replace('08:00', h), start_date_local: a.start_date_local.replace('08:00', h), ...over }))
+  const trips = ([[35.7, 139.8], [40.7, -74], [-33.9, 18.4], [64.1, -21.9], [45.9, 6.9]] as const).map((p, i) => at(`2026-0${i + 4}-01T12:00`, { start_latlng: [...p], distance: 5500, total_elevation_gain: 0 }))
+  const sports = ['Ride', 'Swim', 'Walk', 'Yoga', 'Padel', 'Rowing', 'AlpineSki']
+  const cases: Record<string, StravaActivity[]> = {
+    goat: hour('12:00', { distance: 10_500, total_elevation_gain: 600 }),
+    diesel: hour('12:00', { moving_time: 15_000, elapsed_time: 15_000 }),
+    clock: days(360, '2026-01-01', { distance: 5500, total_elevation_gain: 0 }).map((a) => ({ ...a, start_date_local: a.start_date_local.replace('08:00', '12:00') })),
+    alarm: hour('05:30'), owl: hour('22:30'),
+    swissKnife: sports.flatMap((sport_type, i) => days(3, `2026-0${i + 1}-01`, { sport_type, distance: 0, total_elevation_gain: 0 })),
+    bibs: hour('12:00', { workout_type: 1 }), records: hour('12:00', { pr_count: 40 }),
+    passport: [...days(20, '2026-01-01', { start_latlng: PORTO, distance: 5500, total_elevation_gain: 0 }), ...trips],
+    round: hour('12:00', { distance: 10_010 }),
+  }
+  expect(Object.keys(cases).sort()).toEqual([...PERSONAS].sort())
+  for (const [id, list] of Object.entries(cases)) expect(persona(clean(list))?.id).toBe(id)
+  expect(persona(clean(days(4, '2026-01-01')))).toBeNull()
+})
+
+test('best times keep the fastest, rank ascending in a team, and are cut for sharing', () => {
+  const runner = (name: string, ...seconds: number[]) => ({
+    ...member(name, days(seconds.length, '2026-01-01')),
+    activities: clean(days(seconds.length, '2026-01-01', { name })).map((a, i) => ({ ...a, bests: [{ distance: '10k' as const, seconds: seconds[i], approx: false, pr: false }] })),
+  })
+  const members = [runner('Ana', 3000, 2800), runner('Rui', 2700), runner('Zé', 2800), runner('Eva', 3100), runner('Tó', 3200)]
+  expect(buildRecap('Ana', members[0].activities, 2026, NOW, placeName).bests).toMatchObject([{ distance: '10k', seconds: 2800, date: '2026-01-02' }])
+  const recap = party(...members)
+  expect(recap.timeBoards.map((b) => b.rows.map((r) => [r.member, r.rank]))).toEqual([[['Rui', 1], ['Ana', 2], ['Zé', 2], ['Eva', 4], ['Tó', 5]]])
+  expect(forSharing(recap).timeBoards[0].rows).toHaveLength(3)
+  expect(party(members[0]).timeBoards).toEqual([])
 })

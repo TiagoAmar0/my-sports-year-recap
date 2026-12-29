@@ -105,5 +105,5 @@ export function findTrips(activities: Activity[], placeName: PlaceName): Trip[] 
       }
     })
     .sort((a, b) => b.away - a.away)
-    .slice(0, 5)
+    .slice(0, 8)
 }

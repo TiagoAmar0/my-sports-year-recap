@@ -1,15 +1,19 @@
 import { expect, test } from 'vitest'
-import { fakeAthletes } from '@/lib/fixtures/athletes'
+import { fakeAthletes, fakeDetail } from '@/lib/fixtures/athletes'
 import { buildRecap } from '@/lib/stats/individual'
 import { buildPartyRecap, forSharing } from '@/lib/stats/party'
 import { placeName } from '@/lib/stats/placeName'
+import { withBests } from '@/lib/strava/bests'
 import { cleanActivities } from '@/lib/strava/clean'
 import { H, W, type Slide } from './canvas'
 import { individualSlides } from './individual'
 import { partySlides } from './party'
 
 const NOW = new Date('2027-01-05')
-const members = fakeAthletes(2026).map((a, i) => ({ id: String(i), name: a.name, bib: i + 1, activities: cleanActivities(a.activities, 2026) }))
+const members = await Promise.all(fakeAthletes(2026).map(async (a, i) => ({
+  id: String(i), name: a.name, bib: i + 1,
+  activities: await withBests(cleanActivities(a.activities, 2026), async (id) => fakeDetail(a.activities.find((x) => x.id === id)!)),
+})))
 const party = buildPartyRecap([...members, { id: 'z', name: 'Zero', bib: 7, activities: [] }], 2026, NOW, placeName)
 const solo = buildRecap('Marta', members[0].activities, 2026, NOW, placeName)
 const empty = buildRecap('Zero', [], 2026, NOW, placeName)
@@ -45,8 +49,17 @@ test('a shared team video never singles out whoever did least', () => {
   expect(together.details).toBeUndefined()
 })
 
+test('the new slides are there, and people without the data don’t get them', () => {
+  const ids = (slides: Slide[]) => slides.map((s) => s.id)
+  expect(ids(individualSlides(solo, 'en', 'km'))).toEqual(expect.arrayContaining(['compare', 'extremes', 'bests', 'races', 'places', 'persona']))
+  expect(ids(partySlides(party, 'en', 'km'))).toEqual(expect.arrayContaining(['time-10k', 'time-half']))
+  const bare = buildRecap('Rui', members[5].activities, 2026, NOW, placeName)
+  expect(ids(individualSlides({ ...bare, races: [], bests: [], prs: 0, persona: null }, 'en', 'km'))).not.toEqual(expect.arrayContaining(['races']))
+  expect(individualSlides(solo, 'pt', 'km').find((s) => s.id === 'bests')!.alt).toMatch(/50 km: ≈ \d:\d\d:\d\d/)
+})
+
 test('miles and feet reach every number', () => {
   const alts = individualSlides(solo, 'en', 'mi').map((s) => s.alt).join(' ')
   expect(alts).toMatch(/\d mi/)
-  expect(alts).not.toMatch(/\d (km|m)\b/)
+  expect(alts.replace(/\b(10|50) km:/g, '')).not.toMatch(/\d (km|m)\b/) // "10 km" is the name of an event
 })

@@ -1,11 +1,13 @@
+import { DISTANCES, type Distance } from '@/lib/strava/bests'
 import { BY_DISTANCE, overlapSeconds, type Activity, type Sport } from '@/lib/strava/clean'
 import { giveAwards, type Award, type Member } from './awards'
-import { activeDates, garminDevices, isSoFar, longestStreak, total, type Garmin } from './individual'
+import { activeDates, bestTimes, garminDevices, isSoFar, longestStreak, total, type Garmin } from './individual'
 import { findTrips, km, type PlaceName, type Trip } from './places'
 
 export type Unit = 'time' | 'distance' | 'climb' | 'days' | 'count'
 export type Row = { member: string; value: number; rank: number; /** Share typed in by hand, 0 to 1. */ manual: number }
-export type Board = { unit: Unit; rows: Row[] }
+/** With `clock` the smallest value wins. */
+export type Board = { unit: Unit | 'clock'; rows: Row[] }
 export type BoardId = Exclude<Unit, 'distance'> | 'streak'
 export type Contribution = { unit: Unit; total: number; parts: { /** Null when hidden for sharing. */ member: string | null; value: number; share: number }[] }
 export type PartyRecap = {
@@ -14,6 +16,8 @@ export type PartyRecap = {
   members: { id: string; name: string; bib: number }[]
   boards: (Board & { id: BoardId })[]
   sportBoards: (Board & { sport: Sport })[]
+  /** Best running times. */
+  timeBoards: (Board & { distance: Distance })[]
   awards: Award[]
   duo: { members: [string, string]; count: number } | null
   trips: (Trip & { member: string })[]
@@ -40,9 +44,11 @@ function rank(members: Member[], measure: Measure, pick: (a: Activity) => boolea
       return { member: m.id, value, manual: value > 0 ? 1 - recorded / value : 0 }
     })
     .sort((a, b) => b.value - a.value)
-  // Equal results share a rank: 1, 2, 2, 4.
-  return rows.map((row) => ({ ...row, rank: 1 + rows.findIndex((r) => r.value === row.value) }))
+  return ranked(rows)
 }
+
+/** Equal results share a rank: 1, 2, 2, 4. */
+const ranked = (rows: Omit<Row, 'rank'>[]): Row[] => rows.map((row) => ({ ...row, rank: 1 + rows.findIndex((r) => r.value === row.value) }))
 
 function bestDuo(members: Member[]): PartyRecap['duo'] {
   let best: PartyRecap['duo'] = null
@@ -70,6 +76,14 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
     .filter((b) => b.rows.length >= 2)
     .sort((a, b) => b.rows.length - a.rows.length)
 
+  const times = members.map((m) => ({ member: m.id, bests: bestTimes(m.activities) }))
+  const timeBoards = (Object.keys(DISTANCES) as Distance[])
+    .map((distance) => {
+      const rows = times.flatMap(({ member, bests }) => bests.filter((b) => b.distance === distance).map((b) => ({ member, value: b.seconds, manual: 0 })))
+      return { distance, unit: 'clock' as const, rows: ranked(rows.sort((a, b) => a.value - b.value)) }
+    })
+    .filter((b) => b.rows.length >= 2)
+
   const contribution = (unit: Unit): Contribution => {
     const values = members.map((m) => ({ member: m.id, value: measures[unit](m.activities) }))
     const sum = values.reduce((s, v) => s + v.value, 0)
@@ -88,12 +102,13 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
       board('count', 'count', measures.count),
     ].filter((b) => b.rows.some((r) => r.value > 0)),
     sportBoards,
+    timeBoards,
     awards: giveAwards(members),
     duo: bestDuo(members),
     trips: members
       .flatMap((m) => findTrips(m.activities, placeName).map((t) => ({ ...t, member: m.id })))
       .sort((a, b) => b.away - a.away)
-      .slice(0, 6),
+      .slice(0, 8),
     contributions: (['time', 'distance', 'climb', 'days', 'count'] as const).map(contribution).filter((c) => c.total > 0),
     garmin: garminDevices(everyone),
   }
@@ -106,6 +121,7 @@ export function forSharing(recap: PartyRecap): PartyRecap {
     ...recap,
     boards: recap.boards.map(top),
     sportBoards: recap.sportBoards.map(top),
+    timeBoards: recap.timeBoards.map(top),
     awards: recap.awards.filter((a) => a.tone === 'kind'),
     contributions: recap.contributions.map((c) => ({
       ...c,

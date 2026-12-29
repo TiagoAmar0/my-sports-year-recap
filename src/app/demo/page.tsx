@@ -1,11 +1,12 @@
 import { RecapView } from '@/components/RecapView'
 import { RECAP_YEAR } from '@/lib/config'
-import { fakeAthletes } from '@/lib/fixtures/athletes'
+import { fakeAthletes, fakeDetail } from '@/lib/fixtures/athletes'
 import { messages } from '@/lib/i18n'
 import { requestLang } from '@/lib/requestLang'
 import { buildRecap } from '@/lib/stats/individual'
 import { buildPartyRecap } from '@/lib/stats/party'
 import { placeName } from '@/lib/stats/placeName'
+import { withBests } from '@/lib/strava/bests'
 import { cleanActivities } from '@/lib/strava/clean'
 
 /** Both recaps with made-up athletes: /demo and /demo?mode=party */
@@ -13,8 +14,10 @@ export default async function Demo({ searchParams }: { searchParams: Promise<{ m
   const party = (await searchParams).mode === 'party'
   const m = messages[await requestLang()].demo
   const now = new Date()
-  const members = fakeAthletes(RECAP_YEAR).map(({ name, activities }, i) => ({
-    id: String(i), name, bib: i + 1, activities: cleanActivities(activities.filter((a) => new Date(a.start_date) < now), RECAP_YEAR),
+  const members = await Promise.all(fakeAthletes(RECAP_YEAR).map(async ({ name, activities }, i) => {
+    const past = activities.filter((a) => new Date(a.start_date) < now)
+    const detail = async (id: number) => fakeDetail(past.find((a) => a.id === id)!)
+    return { id: String(i), name, bib: i + 1, activities: await withBests(cleanActivities(past, RECAP_YEAR), detail) }
   }))
   const recap = party
     ? { party: buildPartyRecap(members, RECAP_YEAR, now, placeName) }

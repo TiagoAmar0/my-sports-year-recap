@@ -1,4 +1,6 @@
+import { DISTANCES, type Best, type Distance } from '@/lib/strava/bests'
 import type { Activity, Sport } from '@/lib/strava/clean'
+import { compare, persona, type Comparisons, type Persona } from './fun'
 import { findTrips, type PlaceName, type Trip } from './places'
 
 export type Totals = { count: number; moving: number; distance: number; climb: number }
@@ -24,6 +26,21 @@ export type Recap = {
   kudos: Highlight | null
   trips: Trip[]
   garmin: Garmin
+  bests: (Best & { name: string; date: string })[]
+  races: Race[]
+  /** Personal records on segments. */
+  prs: number
+  extremes: Extremes
+  comparisons: Comparisons
+  persona: Persona | null
+}
+export type Race = { name: string; sport: Sport; date: string; distance: number; seconds: number }
+type Moment = { name: string; date: string; /** Local, 24-hour. */ time: string }
+export type Extremes = {
+  early: Moment | null
+  late: Moment | null
+  high: { name: string; date: string; metres: number } | null
+  rest: { days: number; from: string; to: string } | null
 }
 
 export const total = (activities: Activity[]): Totals => ({
@@ -72,6 +89,44 @@ function highlight(activities: Activity[], score: (a: Activity) => number): High
   return { name: name!, sport, date: start.slice(0, 10), moving, distance, kudos }
 }
 
+/** Strava sends midnight and one second when someone hides their start time. */
+export const startsHidden = (a: Activity) => a.start.endsWith('T00:00:01')
+
+/** Longest run of days off between two active days. */
+export function longestBreak(activities: Activity[]): Extremes['rest'] {
+  const dates = activeDates(activities)
+  let best: Extremes['rest'] = null
+  for (let i = 1; i < dates.length; i++) {
+    const [from, to] = [utcDay(dates[i - 1]) + DAY, utcDay(dates[i]) - DAY]
+    const days = (to - from) / DAY + 1
+    if (days > (best?.days ?? 0)) best = { days, from: new Date(from).toISOString().slice(0, 10), to: new Date(to).toISOString().slice(0, 10) }
+  }
+  return best
+}
+
+/** Best time at each distance, shortest distance first. */
+export const bestTimes = (activities: Activity[]): Recap['bests'] =>
+  (Object.keys(DISTANCES) as Distance[]).flatMap((distance) =>
+    activities.flatMap((a) => (a.bests ?? []).filter((b) => b.distance === distance).map((b) => ({ ...b, name: a.name!, date: a.start.slice(0, 10) })))
+      .sort((a, b) => a.seconds - b.seconds)
+      .slice(0, 1))
+
+function findExtremes(activities: Activity[]): Extremes {
+  const shown = activities.filter((a) => !a.private)
+  const first = (list: Activity[], score: (a: Activity) => number) => list.toSorted((a, b) => score(a) - score(b))[0]
+  const minutes = (a: Activity) => hour(a) * 60 + Number(a.start.slice(14, 16))
+  const moment = (a?: Activity) => (a ? { name: a.name!, date: a.start.slice(0, 10), time: a.start.slice(11, 16) } : null)
+  const timed = shown.filter((a) => !startsHidden(a))
+  const top = first(shown.filter((a) => a.high !== null), (a) => -a.high!)
+  return {
+    early: moment(first(timed.filter((a) => hour(a) >= 4 && hour(a) < 10), minutes)),
+    // Until 4 am still belongs to the night before.
+    late: moment(first(timed.filter((a) => hour(a) >= 19 || hour(a) < 4), (a) => -((minutes(a) + 20 * 60) % 1440))),
+    high: top ? { name: top.name!, date: top.start.slice(0, 10), metres: top.high! } : null,
+    rest: longestBreak(activities),
+  }
+}
+
 /** True until the whole year has finished everywhere on Earth. */
 export const isSoFar = (year: number, now: Date) => now.getTime() < Date.UTC(year + 1, 0, 1, 12)
 
@@ -104,5 +159,11 @@ export function buildRecap(name: string, activities: Activity[], year: number, n
     kudos: highlight(activities, (a) => a.kudos),
     trips: findTrips(activities, placeName),
     garmin: garminDevices(activities),
+    bests: bestTimes(activities),
+    races: activities.filter((a) => a.race).map((a) => ({ name: a.name!, sport: a.sport, date: a.start.slice(0, 10), distance: a.distance, seconds: a.elapsed })),
+    prs: activities.reduce((sum, a) => sum + a.prs, 0),
+    extremes: findExtremes(activities),
+    comparisons: compare(activities),
+    persona: persona(activities),
   }
 }

@@ -44,14 +44,17 @@ It is for a group of friends (10 people at most), not a public launch. The proje
   7. Biggest activity
   8. Most kudos
   9. Places map
-  10. Summary
+  10. Type of athlete
+  11. Summary
+
+  Added later (D22 to D25): comparisons after the totals; extremes, best times and races before the biggest activity.
 - Slides without data are skipped, for example the map when nothing has GPS.
 - Tap to move forward or back, hold to pause, tap chart items for details. Switch between km and miles.
 
 ### Places map
 - A plain world map with no streets or labels, drawn from bundled shapes, so no map provider is involved.
 - Start points are grouped within 50 km. Any group visited over more than two weeks counts as a usual place and is **never marked**. If there is no such place, no trips are shown, because home can't be told from away. This also means a stay of more than two weeks isn't highlighted.
-- Activities more than 100 km from every usual place are grouped into trips. The map zooms to the top 5, draws the route as a line with 200 m trimmed off each end, and shows the place as the title. Each trip gets its own slide after the world map.
+- Activities more than 100 km from every usual place are grouped into trips. The map shows up to 8 (see D24). The 3 furthest get their own slide, with the route as a line, 200 m trimmed off each end, and the place as the title.
 - Place names come from a bundled GeoNames city list, so coordinates are never sent to another service.
 - Virtual activities are excluded, because Zwift reports fake locations.
 
@@ -209,3 +212,8 @@ Native app, public launch, synchronised playback, overall winner, music, profile
 | D19 | Hosting region | Paris for Vercel (`cdg1`), and for Supabase when it is created | User wants a European region; Paris is close to Portugal and offered by both | Interview | 2026-12-29 |
 | D20 | Copies of activities | Deleted within 2 days instead of 6, and fetched again when needed | Meets Strava's 48-hour rule for deletions even if a notification is lost; nothing changes for people using the app | Implementation | 2026-12-29 |
 | D21 | Who can connect | Invite link from anyone already in | Strangers could otherwise take the 10 places | Implementation | 2026-12-29 |
+| D22 | Best times | Fastest 10 km, half, marathon and 50 km of the year, read from at most 12 runs per person | Strava only gives these one activity at a time and limits requests; a fast stretch inside a long slow run can be missed | User request | 2026-12-29 |
+| D23 | Races | Anything marked as a race on Strava, listed with its elapsed time | User request; the markers 1 and 11 are undocumented, so check against real data | User request | 2026-12-29 |
+| D24 | Places map | Starts with the world, zooms to where most places are, names on the pins, thin borders; places outside the view become arrows at the edge. Slides for the 3 furthest trips | A single far trip would otherwise stop the zoom | User request | 2026-12-29 |
+| D25 | Fun slides | Comparisons, extremes and a type of athlete. No heart rate or calories | Heart rate is health data and calories cost one request per activity | Interview | 2026-12-29 |
+| D26 | Team | A leaderboard per running distance when 2 or more people have a time, and an award for most races | User request | Interview | 2026-12-29 |

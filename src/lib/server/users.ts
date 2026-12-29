@@ -1,10 +1,11 @@
 import { cookies } from 'next/headers'
 import { cache } from 'react'
 import { dropHomeRoutes } from '@/lib/stats/places'
+import { withBests } from '@/lib/strava/bests'
 import { cleanActivities, type Activity } from '@/lib/strava/clean'
 import { allow, db } from './db'
 import { decrypt, sessionUserId } from './secrets'
-import { StravaError, fetchYear, revoke } from './strava'
+import { StravaError, fetchDetails, fetchYear, revoke } from './strava'
 
 export type User = { id: string; name: string }
 
@@ -35,7 +36,8 @@ export async function loadYear(id: string, year: number): Promise<Activity[]> {
   if (!(await allow(`import:${id}`, 10, 60))) throw new TooManyImports()
   let activities: Activity[]
   try {
-    activities = dropHomeRoutes(cleanActivities(await fetchYear(id, year), year))
+    const list = dropHomeRoutes(cleanActivities(await fetchYear(id, year), year))
+    activities = await withBests(list, await fetchDetails(id))
   } catch (error) {
     if (error instanceof StravaError && error.revoked) await sql`delete from users where id = ${id}`
     throw error

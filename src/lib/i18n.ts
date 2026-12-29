@@ -1,7 +1,9 @@
 import { RECAP_YEAR } from '@/lib/config'
+import type { Distance } from '@/lib/strava/bests'
 import type { AwardFacts, AwardId } from '@/lib/stats/awards'
+import type { PersonaId } from '@/lib/stats/fun'
 import type { Garmin } from '@/lib/stats/individual'
-import type { Unit } from '@/lib/stats/party'
+import type { Board, Unit } from '@/lib/stats/party'
 import type { Place } from '@/lib/stats/places'
 import type { Sport } from '@/lib/strava/clean'
 
@@ -17,7 +19,7 @@ export const formatNumber = (value: number, lang: Lang, digits = 0) =>
 export type Units = 'km' | 'mi'
 
 /** The number and its unit separately, because slides set them in different sizes. */
-export function splitValue(unit: Unit, value: number, lang: Lang, units: Units): [number: string, unit: string] {
+export function splitValue(unit: Board['unit'], value: number, lang: Lang, units: Units): [number: string, unit: string] {
   const few = (v: number, digits: number) => formatNumber(v, lang, v > 0 && v < 100 ? digits : 0)
   switch (unit) {
     case 'time': return [few(value / 3600, value < 36_000 ? 1 : 0), 'h']
@@ -25,6 +27,7 @@ export function splitValue(unit: Unit, value: number, lang: Lang, units: Units):
     case 'climb': return [formatNumber(units === 'km' ? value : value / 0.3048, lang), units === 'km' ? 'm' : 'ft']
     case 'days': return [formatNumber(value, lang), messages[lang].days(value)]
     case 'count': return [formatNumber(value, lang), '']
+    case 'clock': return [formatClock(value), '']
   }
 }
 export const formatValue = (...args: Parameters<typeof splitValue>) => splitValue(...args).join(' ').trim()
@@ -35,6 +38,12 @@ export function formatDuration(seconds: number) {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`
 }
 
+/** 47:36 or 3:45:12, the way race results are written. */
+export function formatClock(seconds: number) {
+  const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds) % 60].map((v) => String(v).padStart(2, '0'))
+  return h === '00' ? `${Number(m)}:${s}` : `${Number(h)}:${m}:${s}`
+}
+
 const utc = (lang: Lang, options: Intl.DateTimeFormatOptions, time: number) =>
   new Intl.DateTimeFormat(LOCALES[lang], { ...options, timeZone: 'UTC' }).format(time)
 export const formatDate = (date: string, lang: Lang) => utc(lang, { day: 'numeric', month: 'long' }, Date.parse(date))
@@ -43,6 +52,9 @@ export const monthName = (month: number, lang: Lang) => utc(lang, { month: 'long
 export const weekdayName = (day: number, lang: Lang) => utc(lang, { weekday: 'long' }, Date.UTC(2024, 0, 1 + day))
 
 type AwardText = Record<AwardId, [title: string, reason: (a: AwardFacts, units?: Units) => string]>
+
+/** Two lines for a poster, and why. */
+type PersonaText = Record<PersonaId, [lines: string[], reason: (value: number, units: Units) => string]>
 
 const n = (lang: Lang) => (value: number, digits?: number) => formatNumber(value, lang, digits)
 const percent = (share: number) => Math.round(share * 100)
@@ -69,6 +81,7 @@ const enAwards: AwardText = {
   soleSpecialist: ['Sole Specialist', (a) => `The only one doing ${enSports[a.sport!].toLowerCase()}`],
   crowdFavourite: ['Crowd Favourite', (a) => `${en$(a.value)} kudos received`],
   allRounder: ['All-Rounder', (a) => `${en$(a.value)} different sports`],
+  bibCollector: ['Bib Collection', (a) => `${en$(a.value)} races in one year`],
   longHauler: ['Long Hauler', (a) => `${en$(a.value / 3600, 1)} hours in one go`],
   sofaSpecialist: ['Sofa Specialist', (a) => (a.value ? `Only ${en$(a.value)} active ${a.value === 1 ? 'day' : 'days'} all year` : 'A full year of recovery')],
   hibernator: ['Hibernator', (a) => `${en$(a.value)} days off in a row`],
@@ -87,6 +100,7 @@ const ptAwards: AwardText = {
   soleSpecialist: ['Espécie Única', (a) => `Mais ninguém fez ${ptSports[a.sport!].toLowerCase()}`],
   crowdFavourite: ['Preferência do Público', (a) => `${pt$(a.value)} kudos recebidos`],
   allRounder: ['Pau para Toda a Obra', (a) => `${pt$(a.value)} desportos diferentes`],
+  bibCollector: ['Coleção de Dorsais', (a) => `${pt$(a.value)} provas num ano`],
   longHauler: ['Pilhas Infinitas', (a) => `${pt$(a.value / 3600, 1)} horas de uma só vez`],
   sofaSpecialist: ['Especialista em Sofá', (a) => (a.value ? `Só ${pt$(a.value)} ${a.value === 1 ? 'dia ativo' : 'dias ativos'} no ano inteiro` : 'Um ano inteiro de recuperação')],
   hibernator: ['Modo Hibernação', (a) => `${pt$(a.value)} dias seguidos de descanso`],
@@ -95,7 +109,40 @@ const ptAwards: AwardText = {
   freshLegs: ['Pernas Frescas', () => 'Energia toda guardada para o próximo ano'],
 }
 
+/** Climbing per distance: metres per km, or feet per mile. */
+const steep = (value: number, units: Units, lang: Lang) => (units === 'km' ? `${formatNumber(value, lang)} m` : `${formatNumber(value * 5.28, lang)} ft`)
+
+const enPersonas: PersonaText = {
+  goat: [['Mountain', 'goat'], (v, units) => `${steep(v, units, 'en')} of climbing for every ${units === 'km' ? 'km' : 'mile'}`],
+  diesel: [['Diesel', 'engine'], (v) => `${en$(v)} minutes per outing on average`],
+  clock: [['Swiss', 'watch'], (v) => `Out there on ${en$(v)} different days`],
+  alarm: [['Human', 'alarm clock'], (v) => `${percent(v)}% of outings started before 7 am`],
+  owl: [['Night', 'owl'], (v) => `${percent(v)}% of outings started after 9 pm`],
+  swissKnife: [['Swiss army', 'knife'], (v) => `${en$(v)} different ${v === 1 ? 'sport' : 'sports'}`],
+  bibs: [['Bib', 'collection'], (v) => `${en$(v)} ${v === 1 ? 'race' : 'races'} in one year`],
+  records: [['Record', 'hunt'], (v) => `${en$(v)} personal ${v === 1 ? 'record' : 'records'} on segments`],
+  passport: [['Full', 'passport'], (v) => `Active in ${en$(v)} ${v === 1 ? 'place' : 'places'} far from the usual`],
+  round: [['Round', 'numbers'], (v) => `${percent(v)}% of activities stop right on a full km`],
+}
+const ptPersonas: PersonaText = {
+  goat: [['Cabra', 'montesa'], (v, units) => `${steep(v, units, 'pt')} de desnível por cada ${units === 'km' ? 'km' : 'milha'}`],
+  diesel: [['Motor', 'diesel'], (v) => `${pt$(v)} minutos por saída, em média`],
+  clock: [['Relógio', 'suíço'], (v) => `Em ação em ${pt$(v)} dias diferentes`],
+  alarm: [['Despertador', 'humano'], (v) => `${percent(v)}% das saídas antes das 7h`],
+  owl: [['Coruja'], (v) => `${percent(v)}% das saídas depois das 21h`],
+  swissKnife: [['Canivete', 'suíço'], (v) => `${pt$(v)} ${v === 1 ? 'desporto' : 'desportos diferentes'}`],
+  bibs: [['Coleção', 'de dorsais'], (v) => `${pt$(v)} ${v === 1 ? 'prova' : 'provas'} num ano`],
+  records: [['Caça', 'recordes'], (v) => `${pt$(v)} ${v === 1 ? 'recorde pessoal' : 'recordes pessoais'} em segmentos`],
+  passport: [['Passaporte', 'cheio'], (v) => `Em ação em ${pt$(v)} ${v === 1 ? 'sítio' : 'sítios'} longe do costume`],
+  round: [['Caça números', 'redondos'], (v) => `${percent(v)}% das atividades param mesmo num km certo`],
+}
+
+const enDistances: Record<Distance, string> = { '10k': '10 km', half: 'Half marathon', marathon: 'Marathon', '50k': '50 km' }
+const ptDistances: Record<Distance, string> = { '10k': '10 km', half: 'Meia maratona', marathon: 'Maratona', '50k': '50 km' }
+
 const en = {
+  distances: enDistances,
+  personas: enPersonas,
   garmin: (devices: string) => `Includes data from ${devices}`,
   garminDevices: 'Garmin devices',
   home: {
@@ -103,7 +150,7 @@ const en = {
     demo: 'See an example first',
     before: 'Before you connect',
     points: [
-      `We read your ${RECAP_YEAR} activities through Strava: sport, date, time, distance, climbing, kudos, title, place, route and device. We also read your first name.`,
+      `We read your ${RECAP_YEAR} activities through Strava: sport, date, time, distance, climbing, height, kudos, records, races, best running times, title, place, route and device. We also read your first name.`,
       'Activities only you can see count in your totals. They are never singled out, and we don’t store their titles or places.',
       'We keep a copy for two days at most, then delete it. Nobody else sees your recap unless you share it.',
       'You can delete everything at any time, at the end of your recap or by removing the app in your Strava settings. We confirm when it’s done.',
@@ -157,6 +204,23 @@ const en = {
     hour: 'Rush hour',
     longest: 'Longest outing',
     kudos: 'Crowd pleaser',
+    bests: 'Best times',
+    best: (distance: string) => `Best ${distance}`,
+    personal: 'Personal best',
+    segments: (count: number) => `${en$(count)} personal ${count === 1 ? 'record' : 'records'} on segments`,
+    races: 'Race days',
+    raceCount: (count: number): string => (count === 1 ? 'race' : 'races'),
+    compare: 'To put it in perspective',
+    everests: (count: number) => `${count === 1 ? 'Everest' : 'Everests'} climbed`,
+    reach: 'As far as you’d get from Lisbon',
+    matches: (count: number) => `football ${count === 1 ? 'match' : 'matches'}, back to back`,
+    extremes: 'Going to extremes',
+    early: 'Earliest start',
+    late: 'Latest start',
+    high: 'Highest point',
+    rest: 'Longest stay on the sofa',
+    range: (from: string, to: string) => (from === to ? from : `${from} to ${to}`),
+    persona: 'Your type of athlete',
     places: 'Away from home turf',
     trip: (away: string, count: number) => `${away} away, ${count} ${count === 1 ? 'activity' : 'activities'}`,
     summary: 'That was your year',
@@ -197,6 +261,8 @@ const en = {
 }
 
 const pt: typeof en = {
+  distances: ptDistances,
+  personas: ptPersonas,
   garmin: (devices) => `Inclui dados de ${devices}`,
   garminDevices: 'dispositivos Garmin',
   home: {
@@ -204,7 +270,7 @@ const pt: typeof en = {
     demo: 'Ver um exemplo primeiro',
     before: 'Antes de ligares',
     points: [
-      `Lemos as tuas atividades de ${RECAP_YEAR} através do Strava: desporto, data, duração, distância, desnível, kudos, título, local, percurso e dispositivo. Lemos também o teu primeiro nome.`,
+      `Lemos as tuas atividades de ${RECAP_YEAR} através do Strava: desporto, data, duração, distância, desnível, altitude, kudos, recordes, provas, melhores tempos de corrida, título, local, percurso e dispositivo. Lemos também o teu primeiro nome.`,
       'As atividades que só tu podes ver contam para os totais. Nunca são destacadas, e não guardamos o título nem o local.',
       'Guardamos uma cópia durante dois dias, no máximo, e depois apagamos. Mais ninguém vê o teu resumo, a não ser que o partilhes.',
       'Podes apagar tudo quando quiseres, no fim do resumo ou removendo a app nas definições do Strava. Confirmamos quando estiver feito.',
@@ -258,6 +324,23 @@ const pt: typeof en = {
     hour: 'Hora de ponta',
     longest: 'A mais longa',
     kudos: 'A favorita do público',
+    bests: 'Melhores tempos',
+    best: (distance) => `Melhor tempo: ${distance}`,
+    personal: 'Recorde pessoal',
+    segments: (count) => `${pt$(count)} ${count === 1 ? 'recorde pessoal' : 'recordes pessoais'} em segmentos`,
+    races: 'Dias de prova',
+    raceCount: (count) => (count === 1 ? 'prova' : 'provas'),
+    compare: 'Para teres uma ideia',
+    everests: (count) => `${count === 1 ? 'Everest subido' : 'Everestes subidos'}`,
+    reach: 'Até onde chegavas a partir de Lisboa',
+    matches: (count) => `${count === 1 ? 'jogo' : 'jogos'} de futebol${count === 1 ? '' : ' seguidos'}`,
+    extremes: 'Os teus extremos',
+    early: 'Saída mais madrugadora',
+    late: 'Saída mais tardia',
+    high: 'Ponto mais alto',
+    rest: 'Maior folga no sofá',
+    range: (from, to) => (from === to ? from : `${from} a ${to}`),
+    persona: 'Que atleta és tu',
     places: 'Longe do costume',
     trip: (away, count) => `A ${away}, ${count} ${count === 1 ? 'atividade' : 'atividades'}`,
     summary: 'E foi assim o teu ano',
@@ -312,3 +395,6 @@ export function formatPlace({ town, country }: Place, lang: Lang) {
   const name = new Intl.DisplayNames(LOCALES[lang], { type: 'region' }).of(country) ?? country
   return town ? `${town[lang]}, ${name}` : name
 }
+
+/** Just the town, for a label on the map. */
+export const shortPlace = (place: Place, lang: Lang) => place.town?.[lang] ?? formatPlace(place, lang)

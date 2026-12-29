@@ -14,7 +14,7 @@ import { buildRecap } from '@/lib/stats/individual'
 import { placeName } from '@/lib/stats/placeName'
 import type { Activity } from '@/lib/strava/clean'
 
-export const maxDuration = 60
+export const maxDuration = 120
 
 async function deleteMyData() {
   'use server'

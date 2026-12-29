@@ -96,6 +96,12 @@ export function text(ctx: Ctx, value: string, x: number, y: number, style: TextS
   return size
 }
 
+/** Width of semi-bold text. */
+export function textWidth(ctx: Ctx, value: string, size: number) {
+  ctx.font = `600 ${size}px ${family}`
+  return ctx.measureText(value).width
+}
+
 /** Small heading at the top of a slide. */
 export const kicker = (ctx: Ctx, value: string, color: string = COLORS.ink) =>
   text(ctx, value.toUpperCase(), MARGIN, TOP + 90, { size: 96, weight: 600, color })
