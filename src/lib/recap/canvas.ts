@@ -18,12 +18,20 @@ export const COLORS = {
 
 export type Ctx = CanvasRenderingContext2D
 
+/** Something to tap on a slide, in canvas pixels. Items with the same `pick` light up together. */
+export type Detail = { x: number; y: number; w: number; h: number; text: string; pick: number }
+
 export type Slide = {
   id: string
+  /** Short name for the slide picker. */
+  title: string
   /** What the slide says, for screen readers. */
   alt: string
-  /** Draws the whole slide. `t` is seconds since the slide appeared; everything must be settled by 2s. */
-  draw: (ctx: Ctx, t: number) => void
+  /** Part of the automatic video. */
+  highlight?: boolean
+  details?: Detail[]
+  /** Draws the whole slide. `t` is seconds since the slide appeared; everything must be settled by 2.5s. */
+  draw: (ctx: Ctx, t: number, picked?: number) => void
 }
 
 export const SLIDE_SECONDS = 4
@@ -59,6 +67,17 @@ export function text(ctx: Ctx, value: string, x: number, y: number, style: TextS
   ctx.textBaseline = 'alphabetic'
   ctx.fillText(value, x, y)
   return size
+}
+
+/** Small heading at the top of a slide. */
+export const kicker = (ctx: Ctx, value: string, color: string = COLORS.ink) =>
+  text(ctx, value.toUpperCase(), MARGIN, TOP + 90, { size: 96, weight: 600, color })
+
+export function rect(ctx: Ctx, x: number, y: number, w: number, h: number, color: string, alpha = 1) {
+  ctx.globalAlpha = alpha
+  ctx.fillStyle = color
+  ctx.fillRect(x, y, w, h)
+  ctx.globalAlpha = 1
 }
 
 export function background(ctx: Ctx, color: string) {

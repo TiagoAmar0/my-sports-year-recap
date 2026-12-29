@@ -80,12 +80,12 @@ export function giveAwards(members: Member[]): Award[] {
     if (held(m.id, 'kind')) continue
     const own = total(m.activities)
     const shares = ([['moving', 'time'], ['distance', 'distance'], ['climb', 'climb'], ['count', 'count']] as const)
-      .map(([key, unit]) => ({ unit, share: group[key] ? own[key] / group[key] : 0 }))
+      .map(([key, unit]) => ({ unit, value: own[key], share: group[key] ? own[key] / group[key] : 0 }))
       .sort((a, b) => b.share - a.share)
     awards.push({
       member: m.id,
       tone: 'kind',
-      ...(own.count ? { id: 'teamEngine' as const, value: shares[0].share, unit: shares[0].unit } : { id: 'freshLegs' as const, value: 0 }),
+      ...(own.count ? { id: 'teamEngine' as const, value: shares[0].value, unit: shares[0].unit } : { id: 'freshLegs' as const, value: 0 }),
     })
   }
   return awards

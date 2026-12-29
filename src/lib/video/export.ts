@@ -1,5 +1,6 @@
 import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, canEncodeVideo } from 'mediabunny'
-import { H, SLIDE_SECONDS, W, loadFonts, type Slide } from '@/lib/recap/canvas'
+import { H, SLIDE_SECONDS, W, type Slide } from '@/lib/recap/canvas'
+import { loadAssets } from '@/lib/recap/map'
 
 const FPS = 30
 
@@ -47,7 +48,7 @@ const untilVisible = () =>
 
 /** Makes the MP4 on this device. Phones stop encoding when locked, so an interrupted export starts again. */
 export async function makeVideo(slides: Slide[], onProgress: (share: number) => void, signal: AbortSignal): Promise<File> {
-  await loadFonts()
+  await loadAssets()
   for (let attempt = 1; ; attempt++) {
     const lock = await navigator.wakeLock?.request('screen').catch(() => undefined)
     let interrupted = false
@@ -67,7 +68,7 @@ export async function makeVideo(slides: Slide[], onProgress: (share: number) => 
 
 /** For phones that can't encode video: every slide in its settled state. */
 export async function makeImages(slides: Slide[], onProgress: (share: number) => void, signal: AbortSignal): Promise<File[]> {
-  await loadFonts()
+  await loadAssets()
   const { canvas, ctx } = newCanvas()
   const files: File[] = []
   for (const slide of slides) {

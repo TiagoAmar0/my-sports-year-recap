@@ -52,7 +52,7 @@ export function fakeActivity(over: Partial<StravaActivity> & { start_date_local:
 }
 
 export function fakeAthletes(year: number): { name: string; activities: StravaActivity[] }[] {
-  return PROFILES.map((p, index) => {
+  const athletes = PROFILES.map((p, index) => {
     const rnd = random(index + 7)
     const pool = Object.entries(p.mix).flatMap(([sport, weight]) => Array<string>(weight).fill(sport))
     const activities: StravaActivity[] = []
@@ -80,4 +80,8 @@ export function fakeAthletes(year: number): { name: string; activities: StravaAc
     }
     return { name: p.name, activities }
   })
+  // Inês joins some of Marta's runs, so there is a best duo.
+  const together = athletes[0].activities.filter((a) => a.map).filter((_, i) => i % 9 === 0)
+  athletes[2].activities.push(...together.map((a) => ({ ...a, id: a.id + 90_000 })))
+  return athletes
 }

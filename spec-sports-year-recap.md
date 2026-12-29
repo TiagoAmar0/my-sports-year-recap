@@ -49,7 +49,7 @@ It is for a group of friends (10 people at most), not a public launch. The proje
 ### Places map
 - A plain world map with no streets or labels, drawn from bundled shapes, so no map provider is involved.
 - Start points are grouped within 50 km. Any group visited over more than two weeks counts as a usual place and is **never marked**. If there is no such place, no trips are shown, because home can't be told from away. This also means a stay of more than two weeks isn't highlighted.
-- Activities more than 100 km from every usual place are grouped into trips. The map zooms to the top 5, draws the route as a line with 200 m trimmed off each end, and shows the place as the title.
+- Activities more than 100 km from every usual place are grouped into trips. The map zooms to the top 5, draws the route as a line with 200 m trimmed off each end, and shows the place as the title. Each trip gets its own slide after the world map.
 - Place names come from a bundled GeoNames city list, so coordinates are never sent to another service.
 - Virtual activities are excluded, because Zwift reports fake locations.
 
@@ -69,13 +69,13 @@ Team slides:
 - Fun awards: everyone gets at least one positive award (Early Bird, Weekend Warrior, Globetrotter, Sole Specialist and so on), and some also get a teasing one such as "Sofa Specialist"
 - Best duo: the pair with the most activities that overlap in time and start within 500 m
 - Team places map
-- **Final screen:** joint totals, plus one 100% stacked bar per category showing who contributed what. Tap a segment for exact values. There is no overall winner.
+- **Final screen:** joint totals, plus one 100% stacked bar per category showing who contributed what. Segments carry bib numbers, because ten people can't have ten tellable-apart colours; colour marks the top contributor. Tap a segment or a name for exact values. There is no overall winner.
 
 ### What counts (individual and party)
 - **Outdoor rides:** ranked by distance.
 - **Virtual and indoor trainer rides:** a separate "Indoor cycling" sport ranked by **time only**. Their distance and climbing are left out of every total and leaderboard. Virtual runs follow the same rule.
 - **E-bike rides:** a separate sport, not counted for climbing. Downhill skiing and snowboarding climbing is left out too, because lifts do the work.
-- **Manual entries:** count, and leaderboards show how much of a total was manual.
+- **Manual entries:** count, and leaderboards show how much of a total was manual once it reaches 5%.
 - **Same workout recorded twice:** when one person's recordings overlap by 80% or more, only the longer one counts.
 - A "How we count" note explains why totals can differ from Strava.
 

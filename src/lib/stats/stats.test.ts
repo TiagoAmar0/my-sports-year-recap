@@ -102,7 +102,7 @@ test('sport boards need two people, and indoor cycling is ranked by time', () =>
     member('B', [at('2026-01-01T08:00', { sport_type: 'VirtualRide', moving_time: 7200, distance: 1 })]),
   )
   expect(recap.sportBoards.map((b) => [b.sport, b.unit, b.rows[0].member])).toEqual([['indoorRide', 'time', 'B']])
-  expect(recap.totals.distance).toBe(10_000) // the swim only
+  expect(recap.contributions.find((c) => c.unit === 'distance')?.total).toBe(10_000) // the swim only
 })
 
 test('a category nobody scored in has no leaderboard', () => {

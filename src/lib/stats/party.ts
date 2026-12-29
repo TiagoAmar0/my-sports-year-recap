@@ -1,6 +1,6 @@
 import { BY_DISTANCE, overlapSeconds, type Activity, type Sport } from '@/lib/strava/clean'
 import { giveAwards, type Award, type Member } from './awards'
-import { activeDates, isSoFar, longestStreak, total, type Totals } from './individual'
+import { activeDates, isSoFar, longestStreak, total } from './individual'
 import { findTrips, km, type PlaceName, type Trip } from './places'
 
 export type Unit = 'time' | 'distance' | 'climb' | 'days' | 'count'
@@ -17,7 +17,6 @@ export type PartyRecap = {
   awards: Award[]
   duo: { members: [string, string]; count: number } | null
   trips: (Trip & { member: string })[]
-  totals: Totals & { /** Days on which at least one person was active. */ days: number }
   contributions: Contribution[]
 }
 
@@ -94,7 +93,6 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
       .flatMap((m) => findTrips(m.activities, placeName).map((t) => ({ ...t, member: m.id })))
       .sort((a, b) => b.away - a.away)
       .slice(0, 6),
-    totals: { ...total(everyone), days: activeDates(everyone).length },
     contributions: (['time', 'distance', 'climb', 'days', 'count'] as const).map(contribution).filter((c) => c.total > 0),
   }
 }
