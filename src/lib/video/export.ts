@@ -66,7 +66,7 @@ export async function makeVideo(slides: Slide[], onProgress: (share: number) => 
 }
 
 /** For phones that can't encode video: every slide in its settled state. */
-export async function makeImages(slides: Slide[]): Promise<File[]> {
+export async function makeImages(slides: Slide[], onProgress: (share: number) => void, signal: AbortSignal): Promise<File[]> {
   await loadFonts()
   const { canvas, ctx } = newCanvas()
   const files: File[] = []
@@ -74,6 +74,8 @@ export async function makeImages(slides: Slide[]): Promise<File[]> {
     slide.draw(ctx, SLIDE_SECONDS)
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'))
     if (blob) files.push(new File([blob], `my-sports-year-${slide.id}.png`, { type: 'image/png' }))
+    signal.throwIfAborted()
+    onProgress(files.length / slides.length)
   }
   return files
 }

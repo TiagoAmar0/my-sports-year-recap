@@ -7,7 +7,7 @@ export type Unit = 'time' | 'distance' | 'climb' | 'days' | 'count'
 export type Row = { member: string; value: number; rank: number; /** Share typed in by hand, 0 to 1. */ manual: number }
 export type Board = { unit: Unit; rows: Row[] }
 export type BoardId = Exclude<Unit, 'distance'> | 'streak'
-export type Contribution = { unit: Unit; total: number; parts: { member: string; value: number; share: number }[] }
+export type Contribution = { unit: Unit; total: number; parts: { /** Null when hidden for sharing. */ member: string | null; value: number; share: number }[] }
 export type PartyRecap = {
   year: number
   soFar: boolean
@@ -86,7 +86,7 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
       board('climb', 'climb', measures.climb),
       board('streak', 'days', (list) => longestStreak(activeDates(list))?.days ?? 0),
       board('count', 'count', measures.count),
-    ],
+    ].filter((b) => b.rows.some((r) => r.value > 0)),
     sportBoards,
     awards: giveAwards(members),
     duo: bestDuo(members),
@@ -99,7 +99,7 @@ export function buildPartyRecap(members: Member[], year: number, now: Date, plac
   }
 }
 
-/** What may appear in a video anyone can post: top 3 only, and no teasing. */
+/** What may appear in a video anyone can post: top 3 only, no teasing, and only the top contributor named. */
 export function forSharing(recap: PartyRecap): PartyRecap {
   const top = <T extends Board>(b: T): T => ({ ...b, rows: b.rows.filter((r) => r.rank <= 3 && r.value > 0).slice(0, 3) })
   return {
@@ -107,5 +107,10 @@ export function forSharing(recap: PartyRecap): PartyRecap {
     boards: recap.boards.map(top),
     sportBoards: recap.sportBoards.map(top),
     awards: recap.awards.filter((a) => a.tone === 'kind'),
+    contributions: recap.contributions.map((c) => ({
+      ...c,
+      // Sorted, because member order would give the names away.
+      parts: c.parts.toSorted((a, b) => b.share - a.share).map((p, i) => (i === 0 ? p : { ...p, member: null })),
+    })),
   }
 }

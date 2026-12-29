@@ -4,7 +4,6 @@ next-env.d.ts
 *.tsbuildinfo
 .env*
 !.env.example
-certificates
 test-results
 playwright-report
 .claude/settings.local.json

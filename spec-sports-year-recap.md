@@ -48,7 +48,7 @@ It is for a group of friends (10 people at most), not a public launch. The proje
 
 ### Places map
 - A plain world map with no streets or labels, drawn from bundled shapes, so no map provider is involved.
-- Start points are grouped within 50 km. The largest group, and any with at least 10% of activities and 5 visits, count as usual places and are **never marked**.
+- Start points are grouped within 50 km. Any group visited over more than two weeks counts as a usual place and is **never marked**. If there is no such place, no trips are shown, because home can't be told from away. This also means a stay of more than two weeks isn't highlighted.
 - Activities more than 100 km from every usual place are grouped into trips. The map zooms to the top 5, draws the route as a line with 200 m trimmed off each end, and shows the place as the title.
 - Place names come from a bundled GeoNames city list, so coordinates are never sent to another service.
 - Virtual activities are excluded, because Zwift reports fake locations.
@@ -157,7 +157,7 @@ Strava API → normalise → imports (6 days) → stats functions → recap JSON
 ```
 
 1. **Setup:** git, Next.js, tests, made-up athletes. Save this plan as `spec-sports-year-recap.md`.
-2. **Video test, the biggest technical risk:** export one animated slide on a real iPhone and Android phone. `npm run phone` serves it over HTTPS on the local Wi-Fi, so no Vercel deploy is needed yet. If it fails, revisit the export approach before building more.
+2. **Video test, the biggest technical risk:** export one animated slide on a real iPhone and Android phone. Uses the Vercel deployment, because video encoding needs HTTPS. If it fails, revisit the export approach before building more.
 3. **Stats:** individual, places, party and awards, written test-first.
 4. **Slides and player:** theme and all slides, viewable at `/demo` without Strava.
 5. **Export:** highlight, slide picker, sharing, image fallback.
@@ -165,7 +165,7 @@ Strava API → normalise → imports (6 days) → stats functions → recap JSON
 7. **Party:** create, join, consent, lobby, start, leave, team recap.
 8. **Polish and launch:** failure screens, accessibility, privacy page, branding check, production deploy.
 
-Steps 1 to 5 don't need Strava, Vercel or Supabase.
+Steps 1 to 5 don't need Strava or Supabase.
 
 ## Verification
 

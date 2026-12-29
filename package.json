@@ -8,8 +8,7 @@
     "start": "next start",
     "test": "node scripts/test.mjs",
     "test:browser": "playwright test",
-    "typecheck": "tsc --noEmit",
-    "phone": "node scripts/phone.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "mediabunny": "^1.66.8",

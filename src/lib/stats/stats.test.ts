@@ -58,17 +58,26 @@ test('polylines decode, and trimming hides both ends and any pass by the start',
 })
 
 test('only far-away places become trips', () => {
-  const second: [number, number] = [38.72, -9.14] // Lisbon, 270 km away, but visited often
+  const second: [number, number] = [38.72, -9.14] // Lisbon, 270 km away, but visited again a month later
   const route = encodePolyline(Array.from({ length: 20 }, (_, i): [number, number] => [TOKYO[0] + i * 0.002, TOKYO[1]]))
   const trips = findTrips(clean([
     ...days(20, '2026-01-01', { start_latlng: PORTO }),
-    ...days(6, '2026-03-01', { start_latlng: second }),
+    ...days(1, '2026-03-01', { start_latlng: second }),
+    ...days(1, '2026-04-01', { start_latlng: second }),
     ...days(3, '2026-06-01', { start_latlng: TOKYO, map: { summary_polyline: route } }),
     ...days(1, '2026-07-01', { start_latlng: [41.55, -8.42] }), // 50 km from home
   ]), placeName)
   expect(trips).toHaveLength(1)
   expect(trips[0]).toMatchObject({ place: { town: { en: 'Tokyo', pt: 'Tóquio' }, country: 'JP' }, count: 3, from: '2026-06-01', to: '2026-06-03' })
   expect(trips[0].route.length).toBeGreaterThan(5)
+})
+
+test('home is never a trip, even with more activities on holiday', () => {
+  const madeira = days(6, '2026-08-01', { start_latlng: [32.65, -16.91] })
+  const home = ['2026-01-10', '2026-03-05', '2026-10-02'].flatMap((d) => days(1, d, { start_latlng: PORTO }))
+  expect(findTrips(clean([...home, ...madeira]), placeName).map((t) => t.place.town?.en)).toEqual(['Funchal'])
+  // One run at home: no way to tell which is which, so show nothing.
+  expect(findTrips(clean([...home.slice(0, 1), ...madeira]), placeName)).toEqual([])
 })
 
 test('no recap contains a usual place', () => {
@@ -94,6 +103,12 @@ test('sport boards need two people, and indoor cycling is ranked by time', () =>
   )
   expect(recap.sportBoards.map((b) => [b.sport, b.unit, b.rows[0].member])).toEqual([['indoorRide', 'time', 'B']])
   expect(recap.totals.distance).toBe(10_000) // the swim only
+})
+
+test('a category nobody scored in has no leaderboard', () => {
+  const swim = { sport_type: 'Swim', total_elevation_gain: 0 }
+  const recap = party(member('A', days(1, '2026-01-01', swim)), member('B', days(2, '2026-01-01', swim)))
+  expect(recap.boards.map((b) => b.id)).toEqual(['time', 'days', 'streak', 'count'])
 })
 
 test('best duo needs the same time and place', () => {
@@ -131,6 +146,10 @@ test('shared videos show the top 3 and no teasing', () => {
   for (const b of [...shared.boards, ...shared.sportBoards]) {
     expect(b.rows.length).toBeLessThanOrEqual(3)
     expect(b.rows.every((r) => r.rank <= 3)).toBe(true)
+  }
+  for (const { parts } of shared.contributions) {
+    expect(parts[0].member).not.toBeNull()
+    expect(parts.slice(1).every((p, i) => p.member === null && p.share <= parts[i].share)).toBe(true)
   }
 })
 

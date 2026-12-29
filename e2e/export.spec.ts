@@ -51,3 +51,40 @@ test('can be cancelled, and offers images when video is unsupported', async ({ p
   await page.getByRole('button', { name: 'Make images' }).click()
   await expect(page.getByRole('link', { name: /Save image/ })).toHaveCount(2)
 })
+
+test('starts again when the phone locks halfway', async ({ page }) => {
+  await page.addInitScript(() => {
+    const hide = (hidden: boolean) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: hidden })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    const encode = VideoEncoder.prototype.encode
+    let frames = 0
+    VideoEncoder.prototype.encode = function (...args) {
+      if (++frames !== 20) return encode.apply(this, args)
+      hide(true)
+      setTimeout(() => { document.title = 'unlocked'; hide(false) }, 300)
+      throw new Error('locked')
+    }
+  })
+  await page.goto('/demo')
+  await page.getByRole('button', { name: 'Make video' }).click()
+  await expect(page.getByRole('link', { name: 'Save video' })).toBeVisible({ timeout: 50_000 })
+  await expect(page).toHaveTitle('unlocked')
+})
+
+test('offers images when making the video fails, and they can be cancelled', async ({ page }) => {
+  await page.addInitScript(() => {
+    VideoEncoder.prototype.encode = () => { throw new Error('broken encoder') }
+    const toBlob = HTMLCanvasElement.prototype.toBlob
+    HTMLCanvasElement.prototype.toBlob = function (...args) { setTimeout(() => toBlob.apply(this, args), 500) }
+  })
+  await page.goto('/demo')
+  await page.getByRole('button', { name: 'Make video' }).click()
+  await expect(page.locator('main [role=alert]')).toBeVisible()
+  const images = page.getByRole('button', { name: 'Make images' })
+  await images.click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(images).toBeVisible()
+  await expect(page.getByRole('link')).toHaveCount(0)
+})

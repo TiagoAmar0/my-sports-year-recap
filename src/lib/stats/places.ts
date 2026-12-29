@@ -57,22 +57,21 @@ export function trimRoute(points: Point[], metres = 200): Point[] {
 
 const day = (a: Activity) => a.start.slice(0, 10)
 
-/** Places someone keeps going back to. These must never be shown. */
+/** Places visited over more than two weeks. These must never be shown: a holiday can have more activities than home. */
 function usualPlaces(located: Activity[]): Point[] {
-  const clusters: { at: Point; count: number }[] = []
-  for (const { at } of located) {
+  const clusters: { at: Point; first: number; last: number }[] = []
+  for (const { at, startUtc } of located) {
     const cluster = clusters.find((c) => km(c.at, at!) <= 50)
-    if (cluster) cluster.count++
-    else clusters.push({ at: at!, count: 1 })
+    if (cluster) cluster.last = startUtc
+    else clusters.push({ at: at!, first: startUtc, last: startUtc })
   }
-  clusters.sort((a, b) => b.count - a.count)
-  // At least 5 visits, or a single trip would count as "usual" for someone with few activities.
-  return clusters.filter((c, i) => i === 0 || (c.count >= 5 && c.count >= located.length * 0.1)).map((c) => c.at)
+  return clusters.filter((c) => c.last - c.first > 14 * 86400).map((c) => c.at)
 }
 
 export function findTrips(activities: Activity[], placeName: PlaceName): Trip[] {
   const located = activities.filter((a) => a.at)
   const usual = usualPlaces(located)
+  if (!usual.length) return [] // can't tell home from away
   const groups: { at: Point; away: number; items: Activity[] }[] = []
   for (const a of located) {
     const away = Math.min(...usual.map((u) => km(u, a.at!)))
