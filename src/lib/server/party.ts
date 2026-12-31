@@ -97,6 +97,11 @@ export const refreshParty = (code: string, userId: string) => db()`
 
 export async function savedRecap(code: string): Promise<SavedRecap | null> {
   const [party] = await db()`select recap from parties where code = ${code}`
+  if (party?.recap && !party.recap.recap.joint) {
+    // Made before 31 December 2026, in a shape the slides no longer read. Those last two days at most, so this can go after that.
+    await db()`update parties set recap = null, version = version + 1 where code = ${code}`
+    return null
+  }
   return party?.recap ?? null
 }
 

@@ -88,31 +88,20 @@ test('no recap contains a usual place', () => {
   for (const t of recap.trips) for (const p of [t.at, ...t.route]) for (const h of homes) expect(km(p, h)).toBeGreaterThan(90)
 })
 
-test('leaderboards share ranks on ties and show what was manual', () => {
+test('team totals cover every sport, and distance is split in the sports people have in common', () => {
   const recap = party(
-    member('A', days(2, '2026-01-01')),
-    member('B', [at('2026-01-01T08:00'), at('2026-01-02T08:00', { manual: true })]),
-    member('C', days(1, '2026-01-01')),
+    member('A', [at('2026-01-01T08:00', { sport_type: 'VirtualRide' }), at('2026-01-02T08:00', { sport_type: 'Swim', distance: 2000 }), at('2026-01-03T08:00')]),
+    member('B', [at('2026-01-01T08:00', { sport_type: 'VirtualRide', moving_time: 7200 }), at('2026-01-05T08:00', { distance: 30_000 })]),
+    member('C', [at('2026-01-06T08:00', { sport_type: 'Yoga', distance: 0 })]),
   )
-  expect(recap.boards[0].rows.map((r) => [r.member, r.rank, r.manual])).toEqual([['A', 1, 0], ['B', 1, 0.5], ['C', 3, 0]])
+  expect(recap.totals).toMatchObject({ count: 6, moving: 7 * 3600, distance: 42_000 })
+  expect(recap.sports.map((s) => [s.sport, s.moving / 3600])).toEqual([['indoorRide', 3], ['run', 2], ['swim', 1], ['gym', 1]])
+  expect(recap.contributions[0]).toMatchObject({ unit: 'time', parts: [{ member: 'A', value: 10_800 }, { member: 'B', value: 10_800 }, { member: 'C', value: 3600 }] })
+  // Indoor cycling has no distance, and only one person swims.
+  expect(recap.shared).toEqual([{ sport: 'run', unit: 'distance', total: 40_000, parts: [{ member: 'A', value: 10_000, share: 0.25 }, { member: 'B', value: 30_000, share: 0.75 }] }])
 })
 
-test('sport boards need two people, and indoor cycling is ranked by time', () => {
-  const recap = party(
-    member('A', [at('2026-01-01T08:00', { sport_type: 'VirtualRide' }), at('2026-01-02T08:00', { sport_type: 'Swim' })]),
-    member('B', [at('2026-01-01T08:00', { sport_type: 'VirtualRide', moving_time: 7200, distance: 1 })]),
-  )
-  expect(recap.sportBoards.map((b) => [b.sport, b.unit, b.rows[0].member])).toEqual([['indoorRide', 'time', 'B']])
-  expect(recap.contributions.find((c) => c.unit === 'distance')?.total).toBe(10_000) // the swim only
-})
-
-test('a category nobody scored in has no leaderboard', () => {
-  const swim = { sport_type: 'Swim', total_elevation_gain: 0 }
-  const recap = party(member('A', days(1, '2026-01-01', swim)), member('B', days(2, '2026-01-01', swim)))
-  expect(recap.boards.map((b) => b.id)).toEqual(['time', 'days', 'streak', 'count'])
-})
-
-test('best duo needs the same time and place', () => {
+test('outings together need the same time and place', () => {
   const here = { start_latlng: PORTO }
   const recap = party(
     member('A', days(4, '2026-01-01', here)),
@@ -120,6 +109,29 @@ test('best duo needs the same time and place', () => {
     member('C', days(4, '2026-01-01', { ...here, private: true })),
   )
   expect(recap.duo).toEqual({ members: ['A', 'B'], count: 2 })
+  expect(recap.joint).toEqual({ activities: 2, races: 0, everyone: 0, allRaces: 0 })
+  // Passing each other for ten minutes isn't training together.
+  expect(party(member('A', [at('2026-01-01T08:00', here)]), member('B', [at('2026-01-01T08:50', here)])).joint.activities).toBe(0)
+})
+
+test('an outing counts once, however many people and recordings it has', () => {
+  const here = { start_latlng: PORTO }
+  const recap = party(
+    member('A', [at('2026-01-01T08:00', { ...here, elapsed_time: 1200 }), at('2026-01-01T08:25', { ...here, elapsed_time: 1200 })]), // stopped halfway
+    member('B', [at('2026-01-01T08:00', here), at('2026-01-02T08:00', here)]),
+    member('C', [at('2026-01-01T08:05', here), at('2026-01-02T08:00', here)]),
+  )
+  expect(recap.joint).toMatchObject({ activities: 2, everyone: 1 })
+  expect(recap.duo).toEqual({ members: ['B', 'C'], count: 2 })
+})
+
+test('races count once for the team, and allow for big start areas', () => {
+  const race = (date: string, start_latlng: [number, number] | null) => at(date, { workout_type: 1, start_latlng })
+  const recap = party(
+    member('A', [race('2026-03-01T09:00', PORTO), race('2026-04-01T09:00', PORTO), race('2026-05-01T09:00', null)]),
+    member('B', [race('2026-03-01T09:40', [41.16, -8.62]), race('2026-04-01T09:00', [41.3, -8.62])]), // a later wave, and another town
+  )
+  expect(recap.joint).toEqual({ activities: 1, races: 1, everyone: 1, allRaces: 4 })
 })
 
 test('contribution shares add up to 100%', () => {
@@ -139,19 +151,10 @@ test('private activities never decide awards about when someone trains', () => {
   expect(recap.awards.map((a) => a.id)).not.toContain('earlyBird')
 })
 
-test('shared videos show the top 3 and no teasing', () => {
+test('shared videos have no teasing', () => {
   const recap = party(...demo, member('Zero', []))
   expect(recap.awards.some((a) => a.tone === 'tease')).toBe(true)
-  const shared = forSharing(recap)
-  expect(shared.awards.every((a) => a.tone === 'kind')).toBe(true)
-  for (const b of [...shared.boards, ...shared.sportBoards]) {
-    expect(b.rows.length).toBeLessThanOrEqual(3)
-    expect(b.rows.every((r) => r.rank <= 3)).toBe(true)
-  }
-  for (const { parts } of shared.contributions) {
-    expect(parts[0].member).not.toBeNull()
-    expect(parts.slice(1).every((p, i) => p.member === null && p.share <= parts[i].share)).toBe(true)
-  }
+  expect(forSharing(recap).awards.every((a) => a.tone === 'kind')).toBe(true)
 })
 
 test('places get the name people would use', () => {
@@ -252,15 +255,14 @@ test('namesakes get letters of their surname until they differ', () => {
   expect(names('Rui|Sá', 'Rui|Sa', 'Eva|', 'Eva|')).toEqual(['Rui Sá 1', 'Rui Sa 2', 'Eva 3', 'Eva 4'])
 })
 
-test('best times keep the fastest, rank ascending in a team, and are cut for sharing', () => {
+test('best times keep the fastest, and the team keeps whoever ran it', () => {
   const runner = (name: string, ...seconds: number[]) => ({
     ...member(name, days(seconds.length, '2026-01-01')),
     activities: clean(days(seconds.length, '2026-01-01', { name })).map((a, i) => ({ ...a, bests: [{ distance: '10k' as const, seconds: seconds[i], approx: false, pr: false }] })),
   })
   const members = [runner('Ana', 3000, 2800), runner('Rui', 2700), runner('Zé', 2800), runner('Eva', 3100), runner('Tó', 3200)]
   expect(buildRecap('Ana', members[0].activities, 2026, NOW, placeName).bests).toMatchObject([{ distance: '10k', seconds: 2800, date: '2026-01-02' }])
-  const recap = party(...members)
-  expect(recap.timeBoards.map((b) => b.rows.map((r) => [r.member, r.rank]))).toEqual([[['Rui', 1], ['Ana', 2], ['Zé', 2], ['Eva', 4], ['Tó', 5]]])
-  expect(forSharing(recap).timeBoards[0].rows).toHaveLength(3)
-  expect(party(members[0]).timeBoards).toEqual([])
+  expect(party(...members).records).toEqual([{ distance: '10k', seconds: 2700, approx: false, pr: false, members: ['Rui'] }])
+  expect(party(members[0], members[2]).records[0].members).toEqual(['Ana', 'Zé'])
+  expect(party(member('Eva', days(1, '2026-01-01'))).records).toEqual([])
 })

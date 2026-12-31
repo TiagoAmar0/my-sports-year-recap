@@ -12,9 +12,6 @@ type State =
   | { step: 'working'; kind: Kind; progress: number }
   | { step: 'done'; kind: Kind; files: File[]; urls: string[] }
 
-/** One minute of video. */
-const MAX_SLIDES = 60 / SLIDE_SECONDS
-
 export function ExportPanel({ slides }: { slides: Slide[] }) {
   const m = useMessages().export
   const [state, setState] = useState<State>({ step: 'idle' })
@@ -23,8 +20,6 @@ export function ExportPanel({ slides }: { slides: Slide[] }) {
   /** Null: the automatic highlight. */
   const [picked, setPicked] = useState<string[] | null>(null)
   const chosen = slides.filter((s) => (picked ? picked.includes(s.id) : s.highlight))
-  // When they don't all fit, the best ones go first.
-  const startWith = () => slides.toSorted((a, b) => Number(!!b.highlight) - Number(!!a.highlight)).slice(0, MAX_SLIDES).map((s) => s.id)
   const abort = useRef<AbortController>(null)
 
   useEffect(() => {
@@ -87,7 +82,7 @@ export function ExportPanel({ slides }: { slides: Slide[] }) {
       {state.failed && <p role="alert" className="border-2 border-ink bg-sun p-3 text-lg">{m.failed}</p>}
       {video === false && <p className="text-lg">{m.unsupported}</p>}
       <p className="text-lg" aria-live="polite">
-        {picked ? m.chosen(chosen.length, chosen.length * SLIDE_SECONDS, MAX_SLIDES) : m.auto(chosen.length * SLIDE_SECONDS)}
+        {picked ? m.chosen(chosen.length, chosen.length * SLIDE_SECONDS) : m.auto(chosen.length * SLIDE_SECONDS)}
       </p>
       {picked && (
         <ul className="border-2 border-ink">
@@ -95,8 +90,8 @@ export function ExportPanel({ slides }: { slides: Slide[] }) {
             const on = picked.includes(id)
             return (
               <li key={id} className="not-last:border-b-2 not-last:border-ink">
-                <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 text-lg has-disabled:opacity-50">
-                  <input type="checkbox" className="size-6 shrink-0 accent-cobalt" checked={on} disabled={!on && picked.length >= MAX_SLIDES}
+                <label className="flex min-h-12 cursor-pointer items-center gap-3 px-3 text-lg">
+                  <input type="checkbox" className="size-6 shrink-0 accent-cobalt" checked={on}
                     onChange={() => setPicked(on ? picked.filter((p) => p !== id) : [...picked, id])} />
                   {title}
                 </label>
@@ -112,7 +107,7 @@ export function ExportPanel({ slides }: { slides: Slide[] }) {
       {(video === false || offerImages) && (
         <button className={`${button} border-2 border-ink disabled:opacity-50`} disabled={!chosen.length} onClick={() => run('images')}>{m.make.images}</button>
       )}
-      <button className={`${button} border-2 border-ink`} onClick={() => setPicked(picked ? null : startWith())}>
+      <button className={`${button} border-2 border-ink`} onClick={() => setPicked(picked ? null : slides.map((s) => s.id))}>
         {picked ? m.automatic : m.choose}
       </button>
     </div>

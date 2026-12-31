@@ -1,6 +1,8 @@
 import { formatClock, formatDate, formatDuration, formatNumber, formatPlace, formatValue, messages, monthName, shortPlace, weekdayName, type Lang, type Units } from '@/lib/i18n'
-import type { Highlight, Recap } from '@/lib/stats/individual'
+import type { Highlight, Recap, Totals } from '@/lib/stats/individual'
+import type { PartyRecap, Unit } from '@/lib/stats/party'
 import type { Trip } from '@/lib/stats/places'
+import type { Best } from '@/lib/strava/bests'
 import { BY_DISTANCE } from '@/lib/strava/clean'
 import { BOTTOM, COLORS, MARGIN, TOP, W, background, bib, ease, finishLine, kicker, rect, text, textWidth, type Ctx, type Detail, type Slide } from './canvas'
 import { LABELS, arrow, globe, pin, placeLabels, regionMap, routeArt } from './map'
@@ -41,6 +43,121 @@ export function tripSlide(trip: Trip, i: number, lang: Lang, units: Units): Slid
         const x = W - MARGIN - 330 + (1 - ease(t, 1.2, 0.6)) * 500
         rect(ctx, x, BOTTOM - 490, 330, 330, '#fff')
         routeArt(ctx, trip.route, x + 40, BOTTOM - 450, 250, ease(t, 1.5, 1))
+      }
+    },
+  }
+}
+
+/** Hours in big numbers, with the other totals below. */
+export function totalsSlide(title: string, totals: Totals, lang: Lang, units: Units): Slide {
+  const m = messages[lang]
+  const s = m.slides
+  const value = (unit: Unit, v: number) => formatValue(unit, v, lang, units)
+  const number = (v: number) => formatNumber(v, lang)
+  const hours = Math.round(totals.moving / 3600)
+  const facts = [[number(totals.count), m.units.count], ...(['distance', 'climb'] as const).filter((u) => totals[u] > 0).map((u) => [value(u, totals[u]), m.units[u]])]
+  return {
+    id: 'totals',
+    title: m.units.time,
+    alt: `${title} ${hours} ${s.hours(hours)}. ${facts.map(([v, label]) => `${label}: ${v}`).join('. ')}.`,
+    draw(ctx, t) {
+      background(ctx, sun)
+      kicker(ctx, title)
+      // Higher from 1,000 up, so the comma stays clear of the next line.
+      text(ctx, number(Math.round(hours * ease(t))), MARGIN - 10, hours < 1000 ? 900 : 840, { size: 640 })
+      text(ctx, s.hours(hours).toUpperCase(), MARGIN, 1100, { size: 240 })
+      facts.forEach(([v, label], i) => {
+        const y = 1250 + i * 120
+        rect(ctx, MARGIN, y - 92, WIDTH * ease(t, 0.4 + i * 0.15), 6, ink)
+        text(ctx, label, MARGIN, y, { size: 74, weight: 600, maxWidth: 440 })
+        text(ctx, v, W - MARGIN, y, { size: 84, align: 'right', maxWidth: 460 })
+      })
+    },
+  }
+}
+
+/** Up to three big facts. */
+export function cardsSlide(id: string, title: string, cards: [value: string, line: string][], back: string, front: string = ink, middle: string = cobalt): Slide {
+  return {
+    id,
+    title,
+    alt: `${title}. ${cards.map(([v, line]) => `${v}: ${line}`).join('. ')}.`,
+    draw(ctx, t) {
+      background(ctx, back)
+      kicker(ctx, title, front)
+      cards.forEach(([v, line], i) => {
+        const y = 400 + i * 390
+        const x = MARGIN + (1 - ease(t, 0.1 + i * 0.3, 0.7)) * W
+        rect(ctx, x, y, WIDTH, 350, i === 1 ? middle : ink)
+        text(ctx, v.toUpperCase(), x + 40, y + 225, { size: 230, color: i === 1 ? paper : sun, maxWidth: WIDTH - 80 })
+        text(ctx, line, x + 40, y + 310, { size: 62, weight: 600, color: paper, maxWidth: WIDTH - 80 })
+      })
+    },
+  }
+}
+
+export function sportsSlide(sports: PartyRecap['sports'], title: string, lang: Lang, units: Units): Slide {
+  const m = messages[lang]
+  const value = (unit: Unit, v: number) => formatValue(unit, v, lang, units)
+  const number = (v: number) => formatNumber(v, lang)
+  const rowHeight = Math.min(300, 1150 / sports.length)
+  const big = rowHeight * 0.48
+  return {
+    id: 'sports',
+    title,
+    alt: `${title}: ${sports.map((x) => `${m.sports[x.sport]}, ${value('time', x.moving)}`).join('; ')}.`,
+    details: sports.map((x, i): Detail => ({
+      x: MARGIN, y: 400 + i * rowHeight, w: WIDTH, h: rowHeight - 10, pick: i,
+      text: [m.sports[x.sport], `${m.units.count}: ${number(x.count)}`, BY_DISTANCE.has(x.sport) && x.distance > 0 && value('distance', x.distance), x.climb > 0 && `${m.units.climb}: ${value('climb', x.climb)}`].filter(Boolean).join(' · '),
+    })),
+    draw(ctx, t, picked) {
+      background(ctx, pink)
+      kicker(ctx, title)
+      sports.forEach((x, i) => {
+        const y = 400 + i * rowHeight
+        const lit = i === (picked ?? 0)
+        text(ctx, m.sports[x.sport].toUpperCase(), MARGIN, y + big, { size: big, maxWidth: 600 })
+        text(ctx, value('time', x.moving), W - MARGIN, y + big, { size: big * 0.9, weight: 600, align: 'right', maxWidth: 290 })
+        rect(ctx, MARGIN, y + big + 24, Math.max(8, (x.moving / sports[0].moving) * WIDTH * ease(t, 0.15 + i * 0.1)), rowHeight * 0.27, ink, lit ? 1 : 0.4)
+      })
+    },
+  }
+}
+
+/** `name` goes under each time, and `who` big beside it. */
+export function bestsSlide<T extends Best & { name?: string; who?: string }>(bests: T[], prs: number, lang: Lang, detail?: (b: T) => string): Slide {
+  const m = messages[lang]
+  const s = m.slides
+  const step = Math.min(290, 1040 / Math.max(1, bests.length))
+  const clock = (b: (typeof bests)[number]) => `${b.approx ? '≈ ' : ''}${formatClock(b.seconds)}`
+  return {
+    id: 'bests',
+    title: s.bests,
+    alt: `${s.bests}. ${[...bests.map((b) => `${m.distances[b.distance]}: ${clock(b)}${b.pr ? ` (${s.personal})` : ''}, ${b.name ?? b.who}`), ...(prs ? [s.segments(prs)] : [])].join('. ')}.`,
+    details: detail && bests.map((b, i): Detail => ({ x: MARGIN, y: 390 + i * step, w: WIDTH, h: step - 10, pick: i, text: detail(b) })),
+    draw(ctx, t, picked) {
+      background(ctx, sun)
+      kicker(ctx, s.bests)
+      bests.forEach((b, i) => {
+        const y = 390 + i * step
+        const shown = ease(t, 0.1 + i * 0.2)
+        rect(ctx, MARGIN, y, WIDTH * shown, 8, ink)
+        text(ctx, m.distances[b.distance].toUpperCase(), MARGIN, y + 70, { size: 62, weight: 600, color: picked === i ? cobalt : ink, maxWidth: 480 })
+        ctx.globalAlpha = shown
+        text(ctx, clock(b), MARGIN - 6, y + step - 74, { size: (step - 160) / 0.7, color: picked === i ? cobalt : ink })
+        if (b.name) text(ctx, b.name, MARGIN, y + step - 22, { size: 48, weight: 600 })
+        if (b.who) text(ctx, b.who, W - MARGIN, y + step - 74, { size: 100, weight: 600, align: 'right', maxWidth: 420 })
+        ctx.globalAlpha = 1
+        if (b.pr) {
+          const w = textWidth(ctx, s.personal, 52) + 40
+          rect(ctx, W - MARGIN - w, y + 28, w, 70, cobalt)
+          text(ctx, s.personal, W - MARGIN - w + 20, y + 81, { size: 52, weight: 600, color: paper })
+        }
+      })
+      if (prs) {
+        if (!bests.length) text(ctx, formatNumber(Math.round(prs * ease(t)), lang), MARGIN - 8, 1000, { size: 560 })
+        rect(ctx, 0, BOTTOM - 110, W, 110, ink)
+        text(ctx, s.segments(prs), MARGIN, BOTTOM - 34, { size: 66, weight: 600, color: paper })
       }
     },
   }
@@ -89,25 +206,7 @@ export function individualSlides(recap: Recap, lang: Lang, units: Units): Slide[
   }
 
   const slides: Slide[] = [intro]
-  const hours = Math.round(totals.moving / 3600)
-  const facts = [[number(totals.count), m.units.count], ...(['distance', 'climb'] as const).filter((u) => totals[u] > 0).map((u) => [value(u, totals[u]), m.units[u]])]
-  slides.push({
-    id: 'totals',
-    title: m.units.time,
-    alt: `${s.moving} ${hours} ${s.hours(hours)}. ${facts.map(([v, label]) => `${label}: ${v}`).join('. ')}.`,
-    draw(ctx, t) {
-      background(ctx, sun)
-      kicker(ctx, s.moving)
-      text(ctx, number(Math.round(hours * ease(t))), MARGIN - 10, 900, { size: 640 })
-      text(ctx, s.hours(hours).toUpperCase(), MARGIN, 1100, { size: 240 })
-      facts.forEach(([v, label], i) => {
-        const y = 1250 + i * 120
-        rect(ctx, MARGIN, y - 92, WIDTH * ease(t, 0.4 + i * 0.15), 6, ink)
-        text(ctx, label, MARGIN, y, { size: 74, weight: 600, maxWidth: 440 })
-        text(ctx, v, W - MARGIN, y, { size: 84, align: 'right', maxWidth: 460 })
-      })
-    },
-  })
+  slides.push(totalsSlide(s.moving, totals, lang, units))
 
   const { everests, reach, matches } = recap.comparisons
   const comparisons = [
@@ -115,48 +214,9 @@ export function individualSlides(recap: Recap, lang: Lang, units: Units): Slide[
     reach && [reach[lang], s.reach],
     matches && [number(matches), s.matches(matches)],
   ].filter((x): x is [string, string] => Array.isArray(x))
-  if (comparisons.length) {
-    slides.push({
-      id: 'compare',
-      title: s.compare,
-      alt: `${s.compare}. ${comparisons.map(([v, line]) => `${v}: ${line}`).join('. ')}.`,
-      draw(ctx, t) {
-        background(ctx, sky)
-        kicker(ctx, s.compare)
-        comparisons.forEach(([v, line], i) => {
-          const y = 400 + i * 390
-          const x = MARGIN + (1 - ease(t, 0.1 + i * 0.3, 0.7)) * W
-          rect(ctx, x, y, WIDTH, 350, i === 1 ? cobalt : ink)
-          text(ctx, v.toUpperCase(), x + 40, y + 225, { size: 230, color: i === 1 ? paper : sun, maxWidth: WIDTH - 80 })
-          text(ctx, line, x + 40, y + 310, { size: 62, weight: 600, color: paper, maxWidth: WIDTH - 80 })
-        })
-      },
-    })
-  }
+  if (comparisons.length) slides.push(cardsSlide('compare', s.compare, comparisons, sky))
 
-  const top = recap.sports.slice(0, 6)
-  const rowHeight = Math.min(300, 1150 / top.length)
-  const big = rowHeight * 0.48
-  slides.push({
-    id: 'sports',
-    title: s.sports,
-    alt: `${s.sports}: ${top.map((x) => `${m.sports[x.sport]}, ${value('time', x.moving)}`).join('; ')}.`,
-    details: top.map((x, i): Detail => ({
-      x: MARGIN, y: 400 + i * rowHeight, w: WIDTH, h: rowHeight - 10, pick: i,
-      text: [m.sports[x.sport], `${m.units.count}: ${number(x.count)}`, BY_DISTANCE.has(x.sport) && x.distance > 0 && value('distance', x.distance), x.climb > 0 && `${m.units.climb}: ${value('climb', x.climb)}`].filter(Boolean).join(' · '),
-    })),
-    draw(ctx, t, picked) {
-      background(ctx, pink)
-      kicker(ctx, s.sports)
-      top.forEach((x, i) => {
-        const y = 400 + i * rowHeight
-        const lit = i === (picked ?? 0)
-        text(ctx, m.sports[x.sport].toUpperCase(), MARGIN, y + big, { size: big, maxWidth: 600 })
-        text(ctx, value('time', x.moving), W - MARGIN, y + big, { size: big * 0.9, weight: 600, align: 'right', maxWidth: 290 })
-        rect(ctx, MARGIN, y + big + 24, Math.max(8, (x.moving / top[0].moving) * WIDTH * ease(t, 0.15 + i * 0.1)), rowHeight * 0.27, ink, lit ? 1 : 0.4)
-      })
-    },
-  })
+  slides.push(sportsSlide(recap.sports.slice(0, 6), s.sports, lang, units))
 
   const starts = Array.from({ length: 12 }, (_, i) => (Date.UTC(recap.year, i, 1) - Date.UTC(recap.year, 0, 1)) / 86400_000)
   const busiest = Math.max(...recap.days)
@@ -255,40 +315,7 @@ export function individualSlides(recap: Recap, lang: Lang, units: Units): Slide[
   }
 
   const { bests, prs, races } = recap
-  if (bests.length || prs) {
-    const step = Math.min(290, 1040 / Math.max(1, bests.length))
-    const clock = (b: (typeof bests)[number]) => `${b.approx ? '≈ ' : ''}${formatClock(b.seconds)}`
-    slides.push({
-      id: 'bests',
-      title: s.bests,
-      alt: `${s.bests}. ${[...bests.map((b) => `${m.distances[b.distance]}: ${clock(b)}${b.pr ? ` (${s.personal})` : ''}, ${b.name}`), ...(prs ? [s.segments(prs)] : [])].join('. ')}.`,
-      details: bests.map((b, i): Detail => ({ x: MARGIN, y: 390 + i * step, w: WIDTH, h: step - 10, pick: i, text: when(b) })),
-      draw(ctx, t, picked) {
-        background(ctx, sun)
-        kicker(ctx, s.bests)
-        bests.forEach((b, i) => {
-          const y = 390 + i * step
-          const shown = ease(t, 0.1 + i * 0.2)
-          rect(ctx, MARGIN, y, WIDTH * shown, 8, ink)
-          text(ctx, m.distances[b.distance].toUpperCase(), MARGIN, y + 70, { size: 62, weight: 600, color: picked === i ? cobalt : ink, maxWidth: 480 })
-          ctx.globalAlpha = shown
-          text(ctx, clock(b), MARGIN - 6, y + step - 74, { size: (step - 160) / 0.7, color: picked === i ? cobalt : ink })
-          text(ctx, b.name, MARGIN, y + step - 22, { size: 48, weight: 600 })
-          ctx.globalAlpha = 1
-          if (b.pr) {
-            const w = textWidth(ctx, s.personal, 52) + 40
-            rect(ctx, W - MARGIN - w, y + 28, w, 70, cobalt)
-            text(ctx, s.personal, W - MARGIN - w + 20, y + 81, { size: 52, weight: 600, color: paper })
-          }
-        })
-        if (prs) {
-          if (!bests.length) text(ctx, number(Math.round(prs * ease(t))), MARGIN - 8, 1000, { size: 560 })
-          rect(ctx, 0, BOTTOM - 110, W, 110, ink)
-          text(ctx, s.segments(prs), MARGIN, BOTTOM - 34, { size: 66, weight: 600, color: paper })
-        }
-      },
-    })
-  }
+  if (bests.length || prs) slides.push(bestsSlide(bests, prs, lang, when))
 
   const RACES_PER_SLIDE = 7
   for (let from = 0; from < races.length; from += RACES_PER_SLIDE) {
@@ -420,7 +447,8 @@ export function placesSlide(trips: MapTrip[], lang: Lang): Slide {
   // Two trips to one town share a pin.
   const spots = Object.values(Object.groupBy(trips, (t) => formatPlace(t.place, lang))).map((group) => {
     const [trip] = group!
-    const who = [...new Set(group!.map((t) => t.label).filter(Boolean))].join(', ')
+    const names = [...new Set(group!.map((t) => t.label).filter(Boolean))]
+    const who = names.length > 3 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ')
     const when = group!.map((t) => [s.range(formatDate(t.from, lang), formatDate(t.to, lang)), t.label].filter(Boolean).join(', '))
     return { at: trip.at, tag: [shortPlace(trip.place, lang), who].filter(Boolean).join(' · '), text: `${formatPlace(trip.place, lang)}: ${when.join('; ')}` }
   })

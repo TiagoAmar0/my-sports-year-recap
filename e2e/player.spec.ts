@@ -44,11 +44,12 @@ test('slides for the video can be chosen', async ({ page }) => {
   await page.getByRole('button', { name: 'Go to video' }).click()
   await page.getByRole('button', { name: 'Choose slides' }).click()
   const boxes = page.getByRole('checkbox')
-  await expect(page.getByText(/^15 chosen, 60 seconds/)).toBeVisible()
-  await expect(boxes.last()).toBeChecked() // the final slide is one of the best
-  await expect(page.locator('input:disabled')).toHaveCount((await boxes.count()) - 15)
+  // All of them, however long the video gets.
+  const count = await boxes.count()
+  expect(count).toBeGreaterThan(15)
+  await expect(page.getByText(`${count} chosen, ${count * 4} seconds.`)).toBeVisible()
   await boxes.first().uncheck()
-  await expect(page.locator('input:disabled')).toHaveCount(0)
+  await expect(page.getByText(`${count - 1} chosen, `)).toBeVisible()
   for (const box of await boxes.all()) await box.uncheck()
   await expect(page.getByRole('button', { name: 'Make video' })).toBeDisabled()
 })

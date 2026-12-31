@@ -101,7 +101,7 @@ export function fakeAthletes(year: number): { name: string; activities: StravaAc
       const same = activities.findIndex((a) => a.start_date.slice(0, 10) === start.slice(0, 10))
       const race = fakeActivity({
         id: index * 1000 + 500 + day, name, sport_type, start_date: start, start_date_local: start, moving_time: minutes * 60, elapsed_time: minutes * 60,
-        distance: km * 1000, total_elevation_gain: km * PACE[sport_type][1], kudos_count: 40 + index, workout_type: sport_type === 'Ride' ? 11 : 1, pr_count: 4, start_latlng: p.home,
+        distance: km * 1000, total_elevation_gain: km * PACE[sport_type][1], kudos_count: 40 + index, workout_type: sport_type === 'Ride' ? 11 : 1, pr_count: 4, start_latlng: [41.15, -8.62],
       })
       activities.splice(same < 0 ? activities.length : same, same < 0 ? 0 : 1, race)
     }

@@ -32,27 +32,30 @@ test.each(['en', 'pt'] as const)('every slide in %s is complete and on the canva
   }
 })
 
-test('the automatic video is about half a minute', () => {
+test('the automatic video stays under a minute', () => {
   for (const slides of [individualSlides(solo, 'en', 'km'), partySlides(forSharing(party), 'en', 'km')]) {
     expect(seconds(slides)).toBeGreaterThanOrEqual(20)
-    expect(seconds(slides)).toBeLessThanOrEqual(36)
+    expect(seconds(slides)).toBeLessThan(60)
   }
 })
 
-test('a shared team video never singles out whoever did least', () => {
-  const alts = (slides: Slide[]) => slides.filter((s) => s.id !== 'intro').map((s) => s.alt).join(' ')
+test('a shared team video names everyone, without teasing', () => {
+  const alts = (slides: Slide[]) => slides.map((s) => s.alt).join(' ')
   expect(alts(partySlides(party, 'en', 'km'))).toMatch(/Sofa Specialist/)
   const shared = partySlides(forSharing(party), 'en', 'km')
-  expect(alts(shared)).not.toMatch(/Sofa Specialist|Hibernator|Creative Accountant|[;:] [4-9]\. /)
-  const together = shared.at(-1)!
-  expect(together.alt).not.toMatch(/Tomás|Zero/)
-  expect(together.details).toBeUndefined()
+  expect(alts(shared)).not.toMatch(/Sofa Specialist|Hibernator|Creative Accountant/)
+  for (const { name } of party.members) expect(shared.find((s) => s.id === 'hours')!.alt).toContain(name)
+})
+
+test('the team recap ends by looking ahead', () => {
+  expect(partySlides(party, 'pt', 'km').at(-1)!.title).toBe('Estamos prontos para 2027?')
+  expect(partySlides(party, 'en', 'km').at(-1)!.title).toBe('Are we ready for 2027?')
 })
 
 test('the new slides are there, and people without the data don’t get them', () => {
   const ids = (slides: Slide[]) => slides.map((s) => s.id)
   expect(ids(individualSlides(solo, 'en', 'km'))).toEqual(expect.arrayContaining(['compare', 'extremes', 'bests', 'races', 'places', 'persona']))
-  expect(ids(partySlides(party, 'en', 'km'))).toEqual(expect.arrayContaining(['time-10k', 'time-half']))
+  expect(ids(partySlides(party, 'en', 'km'))).toEqual(expect.arrayContaining(['totals', 'hours', 'sports', 'sport-run', 'joint', 'bests', 'together']))
   const bare = buildRecap('Rui', members[5].activities, 2026, NOW, placeName)
   expect(ids(individualSlides({ ...bare, races: [], bests: [], prs: 0, persona: null }, 'en', 'km'))).not.toEqual(expect.arrayContaining(['races']))
   expect(individualSlides(solo, 'pt', 'km').find((s) => s.id === 'bests')!.alt).toMatch(/50 km: ≈ \d:\d\d:\d\d/)

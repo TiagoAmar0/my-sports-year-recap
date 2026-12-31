@@ -3,7 +3,7 @@ import type { Distance } from '@/lib/strava/bests'
 import type { AwardFacts, AwardId } from '@/lib/stats/awards'
 import type { PersonaId } from '@/lib/stats/fun'
 import type { Garmin } from '@/lib/stats/individual'
-import type { Board, Unit } from '@/lib/stats/party'
+import type { Unit } from '@/lib/stats/party'
 import type { Place } from '@/lib/stats/places'
 import type { Sport } from '@/lib/strava/clean'
 
@@ -19,7 +19,7 @@ export const formatNumber = (value: number, lang: Lang, digits = 0) =>
 export type Units = 'km' | 'mi'
 
 /** The number and its unit separately, because slides set them in different sizes. */
-export function splitValue(unit: Board['unit'], value: number, lang: Lang, units: Units): [number: string, unit: string] {
+export function splitValue(unit: Unit, value: number, lang: Lang, units: Units): [number: string, unit: string] {
   const few = (v: number, digits: number) => formatNumber(v, lang, v > 0 && v < 100 ? digits : 0)
   switch (unit) {
     case 'time': return [few(value / 3600, value < 36_000 ? 1 : 0), 'h']
@@ -27,7 +27,6 @@ export function splitValue(unit: Board['unit'], value: number, lang: Lang, units
     case 'climb': return [formatNumber(units === 'km' ? value : value / 0.3048, lang), units === 'km' ? 'm' : 'ft']
     case 'days': return [formatNumber(value, lang), messages[lang].days(value)]
     case 'count': return [formatNumber(value, lang), '']
-    case 'clock': return [formatClock(value), '']
   }
 }
 export const formatValue = (...args: Parameters<typeof splitValue>) => splitValue(...args).join(' ').trim()
@@ -175,7 +174,7 @@ const en = {
   party: {
     open: 'Recap with friends',
     title: 'Team recap',
-    intro: 'Put your years together: leaderboards, awards and what you did as a team.',
+    intro: 'Put your years together: hours, distance, races and what you did side by side.',
     code: 'Team code',
     enter: 'Open',
     mine: 'Your teams',
@@ -185,10 +184,10 @@ const en = {
     invited: 'You’re invited',
     sharedTitle: 'What the team will see',
     shared: [
-      'Your first name (with letters of your surname if someone has the same one), totals, active days, streaks, sports, best running times, number of races and awards, some of them teasing.',
-      'The towns of your furthest trips, and how often two of you were out together. Never your routes, titles or usual places.',
+      'Your first name (with letters of your surname if someone has the same one), hours, active days, climbing, distance in each sport, best running times, number of races and awards, some of them teasing.',
+      'The towns of your furthest trips, and how often some of you were out together. Never your routes, titles or usual places.',
       'Activities only you can see count in the totals, but are never singled out.',
-      'Any member can save and post the team video. It shows only the top 3 and kind awards.',
+      'Any member can save and post the team video. It shows what each person added to the totals, but no teasing.',
       'You can leave at any time, and your data leaves the recap with you. A video someone already saved can’t be taken back.',
     ],
     agreeJoin: 'I agree, join',
@@ -259,7 +258,6 @@ const en = {
     longest: 'Longest outing',
     kudos: 'Crowd pleaser',
     bests: 'Best times',
-    best: (distance: string) => `Best ${distance}`,
     personal: 'Personal best',
     segments: (count: number) => `${en$(count)} personal ${count === 1 ? 'record' : 'records'} on segments`,
     races: 'Race days',
@@ -282,10 +280,18 @@ const en = {
     emptyLine: 'Nothing recorded. Next year is all yours.',
     team: 'The team',
     awards: 'Awards',
-    duo: 'Best duo',
-    duoLine: 'times out together',
-    together: 'Together',
-    manual: (percent: number) => `${percent}% by hand`,
+    duo: 'Inseparable',
+    duoLine: (count: number) => `${count === 1 ? 'time' : 'times'} out together`,
+    together: 'It all adds up',
+    teamMoving: 'Together we moved for',
+    teamSports: 'What we did',
+    everyHour: 'Every hour counts',
+    joint: 'Side by side',
+    jointRaces: (count: number, all: number) => `${count === 1 ? 'race' : 'races'} together${count < all ? `, out of the ${en$(all)} we did` : ''}`,
+    teamRaces: (count: number) => `${count === 1 ? 'race' : 'races'} done by the team`,
+    jointActivities: (count: number) => `${count === 1 ? 'activity' : 'activities'} with 2 or more of us`,
+    jointEveryone: 'with the whole team',
+    ready: (year: number) => ['Are we', 'ready for', `${year}?`],
   },
   player: {
     next: 'Next slide',
@@ -310,7 +316,7 @@ const en = {
     auto: (seconds: number) => `A ${seconds}-second highlight, picked for you.`,
     choose: 'Choose slides',
     automatic: 'Back to automatic',
-    chosen: (count: number, seconds: number, max: number) => `${count} chosen, ${seconds} seconds. Up to ${max} slides fit.`,
+    chosen: (count: number, seconds: number) => `${count} chosen, ${seconds} seconds.`,
   },
 }
 
@@ -349,7 +355,7 @@ const pt: typeof en = {
   party: {
     open: 'Resumo com amigos',
     title: 'Resumo de equipa',
-    intro: 'Juntem os vossos anos: classificações, prémios e o que fizeram em equipa.',
+    intro: 'Juntem os vossos anos: horas, quilómetros, provas e o que fizeram lado a lado.',
     code: 'Código da equipa',
     enter: 'Abrir',
     mine: 'As tuas equipas',
@@ -359,10 +365,10 @@ const pt: typeof en = {
     invited: 'Tens um convite',
     sharedTitle: 'O que a equipa vai ver',
     shared: [
-      'O teu primeiro nome (com letras do apelido, se alguém tiver o mesmo), totais, dias ativos, sequências, desportos, melhores tempos de corrida, número de provas e prémios, alguns deles a brincar contigo.',
-      'As localidades das tuas viagens mais longe, e quantas vezes dois de vocês treinaram juntos. Nunca os percursos, os títulos nem os teus sítios do costume.',
+      'O teu primeiro nome (com letras do apelido, se alguém tiver o mesmo), horas, dias ativos, desnível, distância em cada desporto, melhores tempos de corrida, número de provas e prémios, alguns deles a brincar contigo.',
+      'As localidades das tuas viagens mais longe, e quantas vezes alguns de vocês treinaram juntos. Nunca os percursos, os títulos nem os teus sítios do costume.',
       'As atividades que só tu podes ver contam para os totais, mas nunca são destacadas.',
-      'Qualquer membro pode guardar e publicar o vídeo da equipa. Só mostra o top 3 e os prémios simpáticos.',
+      'Qualquer membro pode guardar e publicar o vídeo da equipa. Mostra o que cada pessoa somou aos totais, mas nenhuma brincadeira.',
       'Podes sair quando quiseres, e os teus dados saem do resumo contigo. Um vídeo que alguém já guardou não pode ser recuperado.',
     ],
     agreeJoin: 'Aceito, quero entrar',
@@ -433,7 +439,6 @@ const pt: typeof en = {
     longest: 'A mais longa',
     kudos: 'A favorita do público',
     bests: 'Melhores tempos',
-    best: (distance) => `Melhor tempo: ${distance}`,
     personal: 'Recorde pessoal',
     segments: (count) => `${pt$(count)} ${count === 1 ? 'recorde pessoal' : 'recordes pessoais'} em segmentos`,
     races: 'Dias de prova',
@@ -456,10 +461,18 @@ const pt: typeof en = {
     emptyLine: 'Nada registado. O próximo ano é todo teu.',
     team: 'A equipa',
     awards: 'Prémios',
-    duo: 'Melhor dupla',
-    duoLine: 'vezes em conjunto',
-    together: 'Em conjunto',
-    manual: (percent) => `${percent}% à mão`,
+    duo: 'Dupla inseparável',
+    duoLine: (count) => `${count === 1 ? 'vez' : 'vezes'} em conjunto`,
+    together: 'Tudo somado',
+    teamMoving: 'Em equipa, somámos',
+    teamSports: 'O que fizemos',
+    everyHour: 'Cada hora conta',
+    joint: 'Lado a lado',
+    jointRaces: (count, all) => `${count === 1 ? 'prova' : 'provas'} em conjunto${count < all ? `, das ${pt$(all)} que fizemos` : ''}`,
+    teamRaces: (count) => `${count === 1 ? 'prova feita' : 'provas feitas'} pela equipa`,
+    jointActivities: (count) => `${count === 1 ? 'atividade' : 'atividades'} com 2 ou mais de nós`,
+    jointEveryone: 'com a equipa toda',
+    ready: (year) => ['Estamos', 'prontos', `para ${year}?`],
   },
   player: {
     next: 'Slide seguinte',
@@ -484,7 +497,7 @@ const pt: typeof en = {
     auto: (seconds) => `Os melhores momentos em ${seconds} segundos, escolhidos por nós.`,
     choose: 'Escolher slides',
     automatic: 'Voltar ao automático',
-    chosen: (count, seconds, max) => `${count} escolhidos, ${seconds} segundos. Cabem até ${max} slides.`,
+    chosen: (count, seconds) => `${count} escolhidos, ${seconds} segundos.`,
   },
 }
 

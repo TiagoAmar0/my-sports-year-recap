@@ -69,25 +69,32 @@ It is for a group of friends (10 people at most), not a public launch. The proje
 
 Team slides:
 - Line-up, with race bibs instead of profile photos, which could block video export
-- Leaderboards: time, active days, climbing, longest streak, activity count
-- Leaderboard and champion for each sport that 2 or more people do: by distance for outdoor sports such as rides, runs and swims, by time for indoor cycling and sports without distance
+- Team hours, activities, distance and climbing
+- Hours each person added, in line-up order, as one bar that each person continues
+- Hours in every sport
+- Distance in each sport that 2 or more people do, with what each person added
+- Side by side: races and activities that 2 or more people did together, and how many had the whole team (D34)
+- Best team time at each running distance, with who ran it
 - Fun awards: everyone gets at least one positive award (Early Bird, Weekend Warrior, Globetrotter, Sole Specialist and so on), and some also get a teasing one such as "Sofa Specialist"
-- Best duo: the pair with the most activities that overlap in time and start within 500 m
+- Inseparable: the pair with the most outings together
 - Team places map
-- **Final screen:** joint totals, plus one 100% stacked bar per category showing who contributed what. Segments carry bib numbers, because ten people can't have ten tellable-apart colours; colour marks the top contributor. Tap a segment or a name for exact values. There is no overall winner.
+- **It all adds up:** joint totals, plus one 100% stacked bar per category showing who contributed what. Segments carry bib numbers, because ten people can't have ten tellable-apart colours. Tap a segment or a name for exact values.
+- **Final screen:** "Are we ready for [next year]?"
+
+There are no leaderboards, ranks or winners (D33).
 
 ### What counts (individual and party)
 - **Outdoor rides:** ranked by distance.
-- **Virtual and indoor trainer rides:** a separate "Indoor cycling" sport ranked by **time only**. Their distance and climbing are left out of every total and leaderboard. Virtual runs follow the same rule.
+- **Virtual and indoor trainer rides:** a separate "Indoor cycling" sport ranked by **time only**. Their distance and climbing are left out of every total. Virtual runs follow the same rule.
 - **E-bike rides:** a separate sport, not counted for climbing. Downhill skiing and snowboarding climbing is left out too, because lifts do the work.
-- **Manual entries:** count, and leaderboards show how much of a total was manual once it reaches 5%.
+- **Manual entries:** count.
 - **Same workout recorded twice:** when one person's recordings overlap by 80% or more, only the longer one counts.
 - A "How we count" note explains why totals can differ from Strava.
 
 ### Video export
-- **Main button:** automatic highlight of about 30 seconds, using a fixed set of positive slides and no full leaderboards.
-- **Secondary option:** pick slides, about 4 seconds each, up to 60 seconds.
-- **Team videos are kinder than the app**, whichever option is used: leaderboards show the top 3 only, teasing awards are left out, and the contribution chart names only the top contributor in each category. Slides have an `export` variant for this.
+- **Main button:** automatic highlight of about 30 seconds, using a fixed set of positive slides. Team videos run up to about 50 seconds.
+- **Secondary option:** pick slides, 4 seconds each, with no limit (D35).
+- **Team videos are kinder than the app**, whichever option is used: teasing awards are left out.
 - 1080×1920 H.264 MP4 at 30 fps, made on the phone and never uploaded.
 - Sharing needs a second tap after rendering, because browsers block the share menu after a long wait. There is always a Save option.
 - If a phone can't encode video, it offers the slides as images.
@@ -134,7 +141,7 @@ Strava API → normalise → imports (2 days) → stats functions → recap JSON
 
 ### Security and privacy
 - Strava scope is `read,activity:read_all`, so "Only me" activities are included. If someone unticks that permission on Strava's screen, the app still works with their visible activities only.
-- "Only me" activities **count** in totals, leaderboards, active days, streaks and contribution shares. They are **never highlighted**: not in biggest activity, most kudos, the map, Best duo or time-of-day awards, and their names are never stored. If all of someone's activities in a sport are private, it shows as "Other". The consent screen explains this.
+- "Only me" activities **count** in totals, active days, streaks and contribution shares. They are **never highlighted**: not in biggest activity, most kudos, the map, the "Inseparable" pair or time-of-day awards, and their names are never stored. If all of someone's activities in a sport are private, it shows as "Other". The consent screen explains this.
 - Tokens are encrypted with AES-256-GCM. Sessions use HttpOnly, Secure cookies, and the OAuth `state` value is checked.
 - Row-level security is on with no public policies. Only the server reads the database, and it checks membership on every party request.
 - Join, login and import endpoints are rate limited.
@@ -177,7 +184,7 @@ Steps 1 to 5 don't need Strava or Supabase.
 
 ## Verification
 
-- **Unit tests:** private activities counted but never highlighted, indoor cycling left out of distance and climbing, duplicate recordings, no teasing awards or lower rankings in export data, streaks, New Year boundaries, sport groups, usual places and trips, virtual activities, ties, at least one award each, contribution shares adding up to 100%.
+- **Unit tests:** private activities counted but never highlighted, indoor cycling left out of distance and climbing, duplicate recordings, no teasing awards in export data, streaks, New Year boundaries, sport groups, usual places and trips, virtual activities, ties, at least one award each, contribution shares adding up to 100%.
 - **Browser tests (Playwright, mobile size, fake Strava server):** individual flow, and a party with 3 sessions: join, consent, start, everyone unlocks, one leaves, recap rebuilds. Also check that non-members can't read a party.
 - **Export:** check duration, size and codec of the MP4, then play it on a real iPhone and Android phone and post it to Instagram as a draft.
 - **Privacy:** confirm usual places never appear in recap data, expired rows are purged, and "Delete my data" leaves nothing behind.
@@ -223,3 +230,6 @@ Native app, public launch, synchronised playback, overall winner, music, profile
 | D30 | Garmin credit | Small text in a footer under the content | User request; Garmin allows a header or footer for combined data and asks that it is visible in every image, but not hidden in a footnote | User request | 2026-12-29 |
 | D31 | Best times | Each one shows the name of the activity it comes from, in the individual recap only | User request; titles aren't shared with the team (D29) | User request | 2026-12-29 |
 | D32 | Same first name in a team | Letters of the surname are added until the names differ, or the bib number when the whole name is the same. The surname is stored for this only | User request | User request | 2026-12-29 |
+| D33 | Team tone | Sums instead of rankings: no leaderboards, no top 3. What each person added is shown in line-up order, in the app and in videos. Replaces D5, D26 and the top 3 in D16 | User wants the team recap to be cumulative rather than competitive | User request | 2026-12-31 |
+| D34 | Done together | Worked out, not reported by Strava: outings that start within 500 m and overlap for at least half of the shorter one. Two races only need to start within 2 km and overlap. "Only you" and virtual activities have no location, so they never count | User asked to infer it; races have big start areas and waves | User request | 2026-12-31 |
+| D35 | Video length | No limit. Choosing slides starts with all of them | User request | User request | 2026-12-31 |

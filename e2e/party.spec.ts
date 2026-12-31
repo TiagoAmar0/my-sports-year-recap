@@ -114,6 +114,13 @@ test('a deletion on Strava removes the recap, and the next visit makes a new one
   expect((await saved(request)).recap.members).toHaveLength(3)
 })
 
+test('a recap made by an older version is made again', async ({ request }) => {
+  await sql(request, `update parties set recap = '{"recap":{"boards":[]},"missing":[]}' where code = '${code}'`)
+  await marta.reload()
+  await playing(marta)
+  expect((await saved(request)).recap.joint.activities).toBeGreaterThan(0)
+})
+
 test('someone whose Strava can’t be read is named and can be added later', async ({ request }) => {
   await sql(request, `delete from imports where user_id = ${INES}`)
   const strava = (status: string) => request.post(`${FAKE}/test/down`, { data: status, headers: { 'content-type': 'text/plain' } })
